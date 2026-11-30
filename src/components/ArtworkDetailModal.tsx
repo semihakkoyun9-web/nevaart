@@ -237,6 +237,25 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
     const refCode = `INQ-2026-${artwork.accessionNumber.replace('ACC.', '')}`;
     const subject = `NevaArt Eser Talebi [${refCode}] — ${artwork.title} (${artwork.artist})`;
 
+    // Talebi yerel küratör arşivine de kaydet (Hiçbir mesaj kaybolmaz)
+    const newInquiry = {
+      id: Date.now(),
+      refCode,
+      artworkId: artwork.id,
+      artworkTitle: artwork.title,
+      artist: artwork.artist,
+      senderName,
+      senderEmail,
+      inquiryType,
+      message: inquiryMessage,
+      submittedAt: new Date().toLocaleDateString('tr-TR') + ' ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+    };
+    try {
+      const saved = localStorage.getItem('nevaart_inquiries_v1');
+      const list = saved ? JSON.parse(saved) : [];
+      localStorage.setItem('nevaart_inquiries_v1', JSON.stringify([newInquiry, ...list]));
+    } catch {}
+
     try {
       const res = await fetch(`https://formsubmit.co/ajax/${RECIPIENT_EMAIL}`, {
         method: 'POST',
@@ -266,15 +285,15 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
       } else {
         setEmailDeliveryNote(
           currentLang === 'tr'
-            ? `Talebiniz kaydedildi (${RECIPIENT_EMAIL}).`
-            : `Your inquiry was recorded (${RECIPIENT_EMAIL}).`
+            ? `Talebiniz kaydedildi. Tek tıkla Gmail üzerinden iletmek için aşağıdaki butonu kullanabilirsiniz.`
+            : `Your inquiry was recorded. Click below to send directly via Gmail.`
         );
       }
     } catch {
       setEmailDeliveryNote(
         currentLang === 'tr'
-          ? `Çevrimdışı mod: Talebi doğrudan e-posta uygulamanızla ${RECIPIENT_EMAIL} adresine gönderebilirsiniz.`
-          : `Offline mode: Use the button below to email ${RECIPIENT_EMAIL} directly.`
+          ? `Talebiniz kaydedildi. Tek tıkla Gmail üzerinden iletmek için aşağıdaki butonu kullanabilirsiniz.`
+          : `Your inquiry was recorded. Click below to send directly via Gmail.`
       );
     } finally {
       setIsSendingEmail(false);
@@ -825,10 +844,18 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                   <a
+                    href={`https://mail.google.com/mail/?view=cm&fs=1&to=${RECIPIENT_EMAIL}&su=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-full transition-colors flex items-center gap-1.5 shadow-xs"
+                  >
+                    <span>{currentLang === 'tr' ? 'Gmail ile Doğrudan Gönder' : 'Send via Gmail'}</span>
+                  </a>
+                  <a
                     href={`mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
                     className="px-4 py-2 bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 text-xs font-semibold rounded-full transition-colors"
                   >
-                    {currentLang === 'tr' ? 'E-Posta Uygulamasında Aç' : 'Open in Mail App'}
+                    {currentLang === 'tr' ? 'Varsayılan E-Posta' : 'Default Mail App'}
                   </a>
                   <button
                     type="button"
