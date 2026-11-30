@@ -12,7 +12,7 @@ import {
   Quote,
 } from 'lucide-react';
 
-export type ActivePage = 'home' | 'collection' | 'quotes' | 'favorites' | 'admin';
+export type ActivePage = 'home' | 'collection' | 'quotes' | 'favorites' | 'admin' | 'auth';
 
 interface HeaderProps {
   activePage: ActivePage;
@@ -208,7 +208,9 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenAuth}
                 aria-label={profileTooltip}
                 title={profileTooltip}
-                className={`group relative p-[2.5px] rounded-full transition-all duration-250 hover:scale-105 active:scale-95 cursor-pointer shrink-0 ${profileOuterBezel}`}
+                className={`group relative p-[2.5px] rounded-full transition-all duration-250 hover:scale-105 active:scale-95 cursor-pointer shrink-0 ${profileOuterBezel} ${
+                  activePage === 'auth' ? 'scale-105 ring-2 ring-[#111113]/25' : ''
+                }`}
               >
                 <span
                   className={`w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full flex items-center justify-center border border-white/85 transition-colors ${profileInnerMedallion}`}

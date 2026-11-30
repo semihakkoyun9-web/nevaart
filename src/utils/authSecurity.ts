@@ -1,12 +1,14 @@
 /**
  * NEVAART — İstemci Tarafı Güvenli Kimlik Doğrulama Yardımcıları
  * SHA-256 tuzlu parola özeti (Web Crypto API), parola gücü analizi,
- * kaba kuvvet (brute-force) hız sınırlaması ve süreli oturum doğrulaması.
+ * kaba kuvvet (brute-force) hız sınırlaması, süreli oturum doğrulaması
+ * ve hatasız Google Identity Services (OAuth 2.0) yardımcıları.
  */
 
 const SALT_PREFIX = 'NevaArt::2026::MuseumAuth::v3::';
 const SESSION_KEY = 'nevaart_secure_session_v3';
 const RATE_LIMIT_KEY = 'nevaart_login_attempts_v3';
+const GOOGLE_CLIENT_ID_KEY = 'nevaart_google_oauth_client_id';
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 30_000; // 30 saniye kilitleme
 
@@ -22,7 +24,6 @@ export async function hashPassword(email: string, password: string): Promise<str
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return 'sha256$' + hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  // Güvenli ortam dışı fallback
   let h = 2166136261;
   for (let i = 0; i < normalized.length; i++) {
     h ^= normalized.charCodeAt(i);
@@ -53,8 +54,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   };
 
   const passed = Object.values(requirements).filter(Boolean).length;
-  const hasSymbol = /[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]/.test(password);
-  const rawScore = Math.min(4, passed + (passed === 4 && hasSymbol ? 0 : 0)) as 0 | 1 | 2 | 3 | 4;
+  const rawScore = Math.min(4, passed) as 0 | 1 | 2 | 3 | 4;
 
   const labels: Record<number, { tr: string; en: string }> = {
     0: { tr: 'Çok Zayıf', en: 'Very Weak' },
@@ -122,7 +122,7 @@ export function clearFailedLoginAttempts(): void {
 }
 
 // --- Süreli Oturum Token Yönetimi ---
-interface SecureSession {
+export interface SecureSession {
   email: string;
   issuedAt: number;
   expiresAt: number;
@@ -170,11 +170,117 @@ export function clearSecureSession(): void {
 }
 
 // --- Gerçek Google Identity Services (OAuth 2.0) Yardımcıları ---
-export function getGoogleClientId(): string {
-  const envId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID;
-  return typeof envId === 'string' ? envId.trim() : '';
+export function isValidGoogleClientId(clientId: string): boolean {
+  const clean = clientId.trim();
+  return /^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clean);
 }
 
+export function getGoogleClientId(): string {
+  const envId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID;
+  if (typeof envId === 'string' && isValidGoogleClientId(envId)) {
+    return envId.trim();
+  }
+  try {
+    const saved = localStorage.getItem(GOOGLE_CLIENT_ID_KEY);
+    if (saved && isValidGoogleClientId(saved)) {
+      return saved.trim();
+    }
+  } catch {}
+  return '';
+}
+
+export function getGoogleClientIdSource(): 'env' | 'local' | 'none' {
+  const envId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID;
+  if (typeof envId === 'string' && isValidGoogleClientId(envId)) {
+    return 'env';
+  }
+  try {
+    const saved = localStorage.getItem(GOOGLE_CLIENT_ID_KEY);
+    if (saved && isValidGoogleClientId(saved)) {
+      return 'local';
+    }
+  } catch {}
+  return 'none';
+}
+
+export function saveRuntimeGoogleClientId(clientId: string): boolean {
+  const clean = clientId.trim();
+  if (!isValidGoogleClientId(clean)) return false;
+  try {
+    localStorage.setItem(GOOGLE_CLIENT_ID_KEY, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearRuntimeGoogleClientId(): void {
+  try {
+    localStorage.removeItem(GOOGLE_CLIENT_ID_KEY);
+  } catch {}
+}
+
+let gisLoadPromise: Promise<void> | null = null;
+
+/**
+ * Google Identity Services (GIS) betiğini tek seferde, çakışmasız ve zaman aşımı korumalı yükler.
+ */
+export function loadGoogleIdentityScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Window unavailable'));
+  }
+  if ((window as any).google?.accounts?.id) {
+    return Promise.resolve();
+  }
+  if (gisLoadPromise) return gisLoadPromise;
+
+  gisLoadPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+
+    const timeout = window.setTimeout(() => {
+      gisLoadPromise = null;
+      reject(new Error('Google Identity Services timeout'));
+    }, 10_000);
+
+    const handleLoad = () => {
+      window.clearTimeout(timeout);
+      if ((window as any).google?.accounts?.id) {
+        resolve();
+      } else {
+        gisLoadPromise = null;
+        reject(new Error('Google Identity Services unavailable'));
+      }
+    };
+
+    const handleError = () => {
+      window.clearTimeout(timeout);
+      gisLoadPromise = null;
+      reject(new Error('Failed to load Google Identity Services'));
+    };
+
+    if (existing) {
+      existing.addEventListener('load', handleLoad, { once: true });
+      existing.addEventListener('error', handleError, { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = handleLoad;
+    script.onerror = handleError;
+    document.head.appendChild(script);
+  });
+
+  return gisLoadPromise;
+}
+
+/**
+ * Google OAuth 2.0 JWT belirtecini base64url padding güvenliğiyle çözer.
+ */
 export function decodeGoogleJwtPayload(credential: string): {
   email: string;
   name: string;
@@ -184,13 +290,14 @@ export function decodeGoogleJwtPayload(credential: string): {
   try {
     const parts = credential.split('.');
     if (parts.length !== 3) return null;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    );
+    let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = base64.length % 4;
+    if (pad) {
+      base64 += '='.repeat(4 - pad);
+    }
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const jsonPayload = new TextDecoder().decode(bytes);
     const data = JSON.parse(jsonPayload);
     if (!data?.email || !data?.email_verified) return null;
     return {

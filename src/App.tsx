@@ -21,8 +21,9 @@ import { AnalyticsSection } from './components/AnalyticsSection';
 import { ArtworkDetailModal } from './components/ArtworkDetailModal';
 import { UploadModal } from './components/UploadModal';
 import { ExhibitionMapModal } from './components/ExhibitionMapModal';
-import { AuthModal } from './components/AuthModal';
+import { AuthPage } from './components/AuthPage';
 import { Footer } from './components/Footer';
+import { subscribeToFirebaseAuthState, logoutFirebase } from './lib/firebase';
 import { ArtQuotesPage } from './components/ArtQuotesPage';
 import { CategoriesPage } from './components/CategoriesPage';
 import { FavoritesPage } from './components/FavoritesPage';
@@ -73,7 +74,7 @@ export default function App() {
       let changed = false;
       const upgraded = await Promise.all(
         accounts.map(async (acc) => {
-          if (!acc.password.startsWith('sha256$') && !acc.password.startsWith('fnv$') && !acc.password.startsWith('google_oauth_verified_')) {
+          if (!acc.password.startsWith('sha256$') && !acc.password.startsWith('fnv$') && !acc.password.startsWith('google_oauth_verified_') && !acc.password.startsWith('firebase_auth_')) {
             changed = true;
             const hashed = await hashPassword(acc.email, acc.password);
             return { ...acc, password: hashed };
@@ -89,6 +90,45 @@ export default function App() {
       }
     };
     migratePlainPasswords();
+  }, []);
+
+  // Firebase Auth oturum durumunu dinle ve canlı hesaplarla senkronize et
+  useEffect(() => {
+    const unsub = subscribeToFirebaseAuthState((fbUser) => {
+      if (fbUser) {
+        setAccounts((prev) => {
+          const cleanEmail = fbUser.email.toLowerCase();
+          const exists = prev.find((a) => a.email.toLowerCase() === cleanEmail);
+          if (exists) {
+            const updatedUser: User = {
+              ...exists,
+              name: fbUser.name || exists.name,
+              avatar: fbUser.avatar || exists.avatar,
+            };
+            setCurrentUser(updatedUser);
+            saveSecureSession(cleanEmail, true, 'google_oauth');
+            return prev;
+          }
+          const isFounder = cleanEmail === 'semihakkoyun9@gmail.com';
+          const newAcc: RegisteredAccount = {
+            id: fbUser.id,
+            name: fbUser.name,
+            email: cleanEmail,
+            password: 'firebase_auth_verified_' + Date.now(),
+            role: isFounder ? 'curator' : 'visitor',
+            joinedDate: fbUser.joinedDate || new Date().toISOString().split('T')[0],
+          };
+          const next = [...prev, newAcc];
+          try {
+            localStorage.setItem('nevaart_accounts_v3', JSON.stringify(next));
+          } catch {}
+          setCurrentUser(newAcc);
+          saveSecureSession(cleanEmail, true, 'google_oauth');
+          return next;
+        });
+      }
+    });
+    return () => unsub();
   }, []);
 
   // Süreli ve Doğrulanmış Aktif Oturum (Varsayılan olarak giriş yapılmamış: null)
@@ -120,7 +160,6 @@ export default function App() {
 
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
 
@@ -319,6 +358,38 @@ export default function App() {
     return { ok: true, message: 'Şifreniz başarıyla güncellendi.' };
   };
 
+  const handleResetPassword = async (
+    email: string,
+    newPassword: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
+    if (!existing) {
+      return { ok: false, message: 'Bu e-posta adresine kayıtlı bir hesap bulunamadı.' };
+    }
+    if (existing.password.startsWith('google_oauth_verified_')) {
+      return {
+        ok: false,
+        message: 'Bu hesap Google OAuth ile oluşturulmuştur. Lütfen Google ile giriş yapın.',
+      };
+    }
+    const strength = evaluatePasswordStrength(newPassword);
+    if (!strength.isValid) {
+      return {
+        ok: false,
+        message: 'Yeni şifreniz en az 8 karakter, büyük/küçük harf ve rakam içermelidir.',
+      };
+    }
+    const nextHash = await hashPassword(cleanEmail, newPassword);
+    const next = accounts.map((acc) =>
+      acc.email.toLowerCase() === cleanEmail ? { ...acc, password: nextHash } : acc
+    );
+    saveAccounts(next);
+    clearFailedLoginAttempts();
+    showToast('✓ Yeni şifreniz SHA-256 ile kaydedildi.');
+    return { ok: true, message: 'Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz.' };
+  };
+
   // Kurucu Baş Küratör kendi rolünü test için değiştirdiyse tek tıkla geri alabilir
   const handleRestoreCuratorRole = () => {
     if (!currentUser || !isFounderAccount) return;
@@ -333,6 +404,7 @@ export default function App() {
   const handleLogout = () => {
     setCurrentUser(null);
     clearSecureSession();
+    logoutFirebase();
     if (activePage === 'admin') setActivePage('home');
     showToast('Oturumunuz güvenli şekilde kapatıldı.');
   };
@@ -361,7 +433,7 @@ export default function App() {
   const handleRequestUpload = () => {
     if (!currentUser) {
       showToast('Eser göndermek için lütfen önce giriş yapın veya kayıt olun.');
-      setIsAuthOpen(true);
+      navigateTo('auth');
       return;
     }
     setIsUploadOpen(true);
@@ -580,7 +652,7 @@ export default function App() {
         currentUser={currentUser}
         onNavigate={navigateTo}
         onOpenUpload={handleRequestUpload}
-        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenAuth={() => navigateTo('auth')}
         onOpenMap={() => setIsMapOpen(true)}
         favoritesCount={likedIds.length + likedQuoteIds.length}
         pendingCount={pendingSubmissions.length}
@@ -617,6 +689,24 @@ export default function App() {
             onToggleLikeQuote={handleToggleLikeQuote}
             onGoToCollection={() => navigateTo('collection')}
             onGoToQuotes={() => navigateTo('quotes')}
+          />
+        ) : activePage === 'auth' ? (
+          <AuthPage
+            currentUser={currentUser}
+            isFounderAccount={isFounderAccount}
+            currentLang={currentLang}
+            pendingCount={pendingSubmissions.length}
+            favoritesCount={likedIds.length + likedQuoteIds.length}
+            onBack={() => navigateTo('home')}
+            onLogin={handleLogin}
+            onRegister={handleRegister}
+            onGoogleLogin={handleVerifiedGoogleOAuth}
+            onChangePassword={handleChangePassword}
+            onResetPassword={handleResetPassword}
+            onLogout={handleLogout}
+            onRestoreCuratorRole={handleRestoreCuratorRole}
+            onOpenAdminPanel={() => navigateTo('admin')}
+            onOpenFavorites={() => navigateTo('favorites')}
           />
         ) : activePage === 'admin' ? (
           <CuratorAdminPage
@@ -739,25 +829,6 @@ export default function App() {
           currentLang={currentLang}
           onClose={() => setIsUploadOpen(false)}
           onArtworkUploaded={handleArtworkUploaded}
-        />
-      )}
-
-      {isAuthOpen && (
-        <AuthModal
-          currentUser={currentUser}
-          isFounderAccount={isFounderAccount}
-          currentLang={currentLang}
-          pendingCount={pendingSubmissions.length}
-          favoritesCount={likedIds.length + likedQuoteIds.length}
-          onClose={() => setIsAuthOpen(false)}
-          onLogin={handleLogin}
-          onRegister={handleRegister}
-          onGoogleLogin={handleVerifiedGoogleOAuth}
-          onChangePassword={handleChangePassword}
-          onLogout={handleLogout}
-          onRestoreCuratorRole={handleRestoreCuratorRole}
-          onOpenAdminPanel={() => navigateTo('admin')}
-          onOpenFavorites={() => navigateTo('favorites')}
         />
       )}
 

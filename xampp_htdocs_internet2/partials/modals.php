@@ -907,8 +907,7 @@ $firstVenue = $venues[0] ?? null;
               type="email"
               id="login-email-input"
               required
-              value="halil@nevaart.org"
-              placeholder="ornek@nevaart.org"
+              placeholder="eposta@adresiniz.com"
               class="w-full px-3 py-2 text-xs bg-white border border-[#E8E2D9] rounded outline-none focus:border-stone-900"
             />
           </div>
@@ -921,7 +920,7 @@ $firstVenue = $venues[0] ?? null;
               type="password"
               id="login-password-input"
               required
-              value="NevaArt2026!Curator"
+              placeholder="Şifrenizi girin"
               class="w-full px-3 py-2 text-xs bg-white border border-[#E8E2D9] rounded outline-none focus:border-stone-900"
             />
           </div>
