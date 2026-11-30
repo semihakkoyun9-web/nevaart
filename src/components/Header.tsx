@@ -153,75 +153,74 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </nav>
 
-            {/* Right: Search · Heart · Single Lang Toggle · Circular "+" · Role-Ring Profile */}
+            {/* Right: Unified Translucent Controls Capsule + Signature Profile Medallion */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {/* Prominent Global Search Trigger */}
-              <button
-                type="button"
-                onClick={onOpenSearch}
-                aria-label={currentLang === 'tr' ? 'Tüm Eserlerde Ara' : 'Search All Artworks'}
-                title={currentLang === 'tr' ? 'Tüm Eserlerde Ara (Ctrl+K)' : 'Search All Artworks (Ctrl+K)'}
-                className="h-9 px-2.5 sm:px-3.5 rounded-full bg-[#111113] hover:bg-stone-800 text-white border border-[#C59B5F]/60 hover:border-[#C59B5F] flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase transition-all duration-200 cursor-pointer shadow-xs shrink-0"
-              >
-                <Search className="w-3.5 h-3.5 text-[#E3C289]" />
-                <span className="hidden sm:inline">{currentLang === 'tr' ? 'Ara' : 'Search'}</span>
-                <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono bg-white/10 text-stone-300 rounded">
-                  ⌘K
-                </kbd>
-              </button>
+              {/* Şeffaf Cam Kapsül: Arama · Favoriler · Dil · Eser Ekle (+) */}
+              <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white/45 backdrop-blur-md border border-white/70 shadow-2xs">
+                {/* Icon-only Global Search Trigger */}
+                <button
+                  type="button"
+                  onClick={onOpenSearch}
+                  aria-label={currentLang === 'tr' ? 'Tüm Eserlerde Ara' : 'Search All Artworks'}
+                  title={currentLang === 'tr' ? 'Tüm Eserlerde Ara (Ctrl+K)' : 'Search All Artworks (Ctrl+K)'}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-stone-800 hover:text-[#111113] hover:bg-white/80 transition-all duration-200 cursor-pointer"
+                >
+                  <Search className="w-[16px] h-[16px] stroke-[2.2]" />
+                </button>
 
-              {/* Favorites Heart Trigger */}
-              <button
-                onClick={() => onNavigate('favorites')}
-                aria-label={currentLang === 'tr' ? 'Beğenilen Eserler ve Sözler' : 'Favorites'}
-                className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
-                  activePage === 'favorites'
-                    ? 'text-red-600 bg-red-50/90'
-                    : 'text-stone-800 hover:text-[#111113] hover:bg-white/75'
-                }`}
-                title={
-                  currentLang === 'tr'
-                    ? `Favorilerim (${favoritesCount})`
-                    : `Favorites (${favoritesCount})`
-                }
-              >
-                <Heart
-                  className={`w-[17px] h-[17px] transition-colors ${
-                    favoritesCount > 0 || activePage === 'favorites'
-                      ? 'text-red-600 fill-red-600'
-                      : ''
+                {/* Favorites Heart Trigger */}
+                <button
+                  onClick={() => onNavigate('favorites')}
+                  aria-label={currentLang === 'tr' ? 'Beğenilen Eserler ve Sözler' : 'Favorites'}
+                  className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                    activePage === 'favorites'
+                      ? 'text-red-600 bg-red-50/90'
+                      : 'text-stone-800 hover:text-[#111113] hover:bg-white/80'
                   }`}
-                />
-                {favoritesCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 bg-red-600 text-white rounded-full text-[9px] font-mono font-bold flex items-center justify-center">
-                    {favoritesCount}
-                  </span>
-                )}
-              </button>
+                  title={
+                    currentLang === 'tr'
+                      ? `Favorilerim (${favoritesCount})`
+                      : `Favorites (${favoritesCount})`
+                  }
+                >
+                  <Heart
+                    className={`w-[16px] h-[16px] transition-colors ${
+                      favoritesCount > 0 || activePage === 'favorites'
+                        ? 'text-red-600 fill-red-600'
+                        : ''
+                    }`}
+                  />
+                  {favoritesCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 bg-red-600 text-white rounded-full text-[9px] font-mono font-bold flex items-center justify-center">
+                      {favoritesCount}
+                    </span>
+                  )}
+                </button>
 
-              {/* Single-Code Language Toggle (TR or EN) */}
-              <button
-                onClick={onToggleLang}
-                aria-label={currentLang === 'tr' ? 'Switch to English' : 'Türkçeye Geç'}
-                title={currentLang === 'tr' ? 'İngilizceye Geç (EN)' : 'Switch to Turkish (TR)'}
-                className="w-9 h-9 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider text-stone-900 bg-white/55 hover:bg-white/85 border border-white/70 flex items-center justify-center transition-all duration-200 cursor-pointer shadow-2xs"
-              >
-                {currentLang.toUpperCase()}
-              </button>
+                <span className="w-px h-4 bg-stone-400/35 mx-0.5" />
 
-              <span className="hidden sm:block w-px h-5 bg-stone-400/40" />
+                {/* Sleek Language Toggle (TR / EN) inside capsule */}
+                <button
+                  onClick={onToggleLang}
+                  aria-label={currentLang === 'tr' ? 'Switch to English' : 'Türkçeye Geç'}
+                  title={currentLang === 'tr' ? 'İngilizceye Geç (EN)' : 'Switch to Turkish (TR)'}
+                  className="h-8 px-2.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider text-stone-800 hover:text-[#111113] hover:bg-white/80 flex items-center justify-center transition-colors duration-200 cursor-pointer"
+                >
+                  {currentLang.toUpperCase()}
+                </button>
 
-              {/* Prominent Circular Black "+" Submit Artwork Button */}
-              <button
-                onClick={onOpenUpload}
-                aria-label={currentLang === 'tr' ? 'Eser Gönder' : 'Submit Artwork'}
-                title={currentLang === 'tr' ? 'Eser Gönder' : 'Submit Artwork'}
-                className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-[#111113] hover:bg-stone-800 text-white border border-[#C59B5F]/65 hover:border-[#C59B5F] shadow-md shadow-black/30 hover:shadow-lg hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer shrink-0 group"
-              >
-                <Plus className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.5] text-white group-hover:rotate-90 transition-transform duration-300" />
-              </button>
+                {/* Compact Black "+" Submit Artwork Button */}
+                <button
+                  onClick={onOpenUpload}
+                  aria-label={currentLang === 'tr' ? 'Eser Gönder' : 'Submit Artwork'}
+                  title={currentLang === 'tr' ? 'Eser Gönder' : 'Submit Artwork'}
+                  className="w-8 h-8 rounded-full bg-[#111113] hover:bg-stone-800 text-white shadow-xs hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer shrink-0 group ml-0.5"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5] text-white group-hover:rotate-90 transition-transform duration-300" />
+                </button>
+              </div>
 
-              {/* Far-Right Circular Profile Button with Luxury Gradient Role Bezel */}
+              {/* Signature Far-Right Circular Profile Medallion */}
               <button
                 onClick={onOpenAuth}
                 aria-label={profileTooltip}
