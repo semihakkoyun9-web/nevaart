@@ -1,6 +1,7 @@
 /**
  * NEVAART — Firebase Authentication & Client Service
  * Google OAuth ve E-Posta / Şifre entegrasyonu.
+ * Güvenlik: API anahtarları doğrudan kaynak koda yazılmaz, Vite ortam değişkenlerinden okunur.
  */
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import {
@@ -28,34 +29,46 @@ export interface FirebaseConfigParams {
   measurementId?: string;
 }
 
-// Projenin resmi Firebase yapılandırması
-export const NEVAART_FIREBASE_CONFIG: FirebaseConfigParams = {
-  apiKey: "AIzaSyC_sdBUkO4aubQ7UpaeOFPvJwPM59Xismg",
-  authDomain: "nevaart.firebaseapp.com",
-  projectId: "nevaart",
-  storageBucket: "nevaart.firebasestorage.app",
-  messagingSenderId: "727206003779",
-  appId: "1:727206003779:web:db63104049f2c2061880f6",
-  measurementId: "G-SEYRV3G85D",
-};
+// Vite ortam değişkenlerinden güvenli okuma
+export function getFirebaseConfig(): FirebaseConfigParams {
+  const env = (import.meta as any).env || {};
+  return {
+    apiKey: env.VITE_FIREBASE_API_KEY || '',
+    authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'nevaart.firebaseapp.com',
+    projectId: env.VITE_FIREBASE_PROJECT_ID || 'nevaart',
+    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'nevaart.firebasestorage.app',
+    messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '727206003779',
+    appId: env.VITE_FIREBASE_APP_ID || '1:727206003779:web:db63104049f2c2061880f6',
+    measurementId: env.VITE_FIREBASE_MEASUREMENT_ID || 'G-SEYRV3G85D',
+  };
+}
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 
-export function getFirebaseAuth(): Auth {
+export function getFirebaseAuth(): Auth | null {
   if (authInstance) return authInstance;
 
-  if (getApps().length > 0) {
-    appInstance = getApp();
-  } else {
-    appInstance = initializeApp(NEVAART_FIREBASE_CONFIG);
+  const cfg = getFirebaseConfig();
+  if (!cfg.apiKey) {
+    return null;
   }
-  authInstance = getAuth(appInstance);
-  return authInstance;
+
+  try {
+    if (getApps().length > 0) {
+      appInstance = getApp();
+    } else {
+      appInstance = initializeApp(cfg);
+    }
+    authInstance = getAuth(appInstance);
+    return authInstance;
+  } catch {
+    return null;
+  }
 }
 
 export function isFirebaseConfigured(): boolean {
-  return true;
+  return getFirebaseAuth() !== null;
 }
 
 // Firebase kullanıcısını NevaArt User formatına dönüştürür (semihakkoyun9@gmail.com = Baş Küratör!)
@@ -86,6 +99,12 @@ export async function loginWithFirebaseGoogle(): Promise<{
 }> {
   try {
     const auth = getFirebaseAuth();
+    if (!auth) {
+      return {
+        ok: false,
+        message: 'Firebase yapılandırması ortam değişkenlerinde (VITE_FIREBASE_API_KEY) tanımlı olmalıdır.',
+      };
+    }
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const result = await signInWithPopup(auth, provider);
@@ -117,6 +136,9 @@ export async function loginWithFirebaseEmail(
 ): Promise<{ ok: boolean; message: string; user?: User }> {
   try {
     const auth = getFirebaseAuth();
+    if (!auth) {
+      return { ok: false, message: 'Firebase API anahtarı yapılandırılmamış.' };
+    }
     const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
     const nevaUser = mapFirebaseUserToNevaUser(cred.user);
     return {
@@ -147,6 +169,9 @@ export async function registerWithFirebaseEmail(
 ): Promise<{ ok: boolean; message: string; user?: User }> {
   try {
     const auth = getFirebaseAuth();
+    if (!auth) {
+      return { ok: false, message: 'Firebase API anahtarı yapılandırılmamış.' };
+    }
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
     if (name.trim()) {
       await updateProfile(cred.user, { displayName: name.trim() });
@@ -181,6 +206,9 @@ export async function sendFirebasePasswordReset(
 ): Promise<{ ok: boolean; message: string }> {
   try {
     const auth = getFirebaseAuth();
+    if (!auth) {
+      return { ok: false, message: 'Firebase API anahtarı yapılandırılmamış.' };
+    }
     await sendPasswordResetEmail(auth, email.trim());
     return {
       ok: true,
@@ -203,7 +231,9 @@ export async function sendFirebasePasswordReset(
 export async function logoutFirebase(): Promise<void> {
   try {
     const auth = getFirebaseAuth();
-    await signOut(auth);
+    if (auth) {
+      await signOut(auth);
+    }
   } catch {}
 }
 
@@ -213,6 +243,7 @@ export async function logoutFirebase(): Promise<void> {
 export function subscribeToFirebaseAuthState(callback: (user: User | null) => void): () => void {
   try {
     const auth = getFirebaseAuth();
+    if (!auth) return () => {};
     return onAuthStateChanged(auth, (fbUser) => {
       if (fbUser) {
         callback(mapFirebaseUserToNevaUser(fbUser));
