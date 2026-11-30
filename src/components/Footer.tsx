@@ -22,13 +22,29 @@ export const Footer: React.FC<FooterProps> = ({
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (emailInput.trim()) {
-      setSubscribed(true);
-      setEmailInput('');
-      setTimeout(() => setSubscribed(false), 4000);
-    }
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail) return;
+    try {
+      await fetch('https://formsubmit.co/ajax/semihakkoyun9@gmail.com', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `NevaArt Yeni E-Bülten Abonesi: ${cleanEmail}`,
+          _replyto: cleanEmail,
+          _captcha: 'false',
+          Abone_Eposta: cleanEmail,
+          Tarih: new Date().toLocaleString('tr-TR'),
+        }),
+      });
+    } catch {}
+    setSubscribed(true);
+    setEmailInput('');
+    setTimeout(() => setSubscribed(false), 4000);
   };
 
   return (
@@ -171,7 +187,11 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <div className="space-y-2.5 text-stone-400">
               <p>Valikonağı Caddesi No: 48, Nişantaşı, İstanbul</p>
-              <p className="font-mono text-stone-300">curator@nevaart.org</p>
+              <p className="font-mono text-stone-300">
+                <a href="mailto:semihakkoyun9@gmail.com" className="hover:text-white transition-colors">
+                  semihakkoyun9@gmail.com
+                </a>
+              </p>
               <p className="font-mono text-stone-300">+90 (212) 284 90 26</p>
               <p className="text-[11px] text-stone-500 leading-relaxed pt-1">
                 {currentLang === 'tr'

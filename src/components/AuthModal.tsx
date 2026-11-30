@@ -231,12 +231,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         ? 'Baş Küratör'
         : 'Chief Curator'
       : isMember
-      ? currentLang === 'tr'
-        ? 'Kayıtlı Sanatçı'
-        : 'Registered Artist'
-      : currentLang === 'tr'
-      ? 'Ziyaretçi'
-      : 'Visitor';
+        ? currentLang === 'tr'
+          ? 'Kayıtlı Sanatçı'
+          : 'Registered Artist'
+        : currentLang === 'tr'
+          ? 'Ziyaretçi'
+          : 'Visitor';
 
     const initials = currentUser.name
       .split(' ')
@@ -249,8 +249,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const outerBezelClass = isCurator
       ? 'bg-gradient-to-tr from-red-700 via-rose-500 to-amber-400 shadow-[0_0_24px_rgba(220,38,38,0.45)]'
       : isMember
-      ? 'bg-gradient-to-tr from-amber-600 via-[#C59B5F] to-yellow-300 shadow-[0_0_20px_rgba(197,155,95,0.4)]'
-      : 'bg-gradient-to-tr from-emerald-600 via-emerald-400 to-teal-300 shadow-[0_0_20px_rgba(16,185,129,0.4)]';
+        ? 'bg-gradient-to-tr from-amber-600 via-[#C59B5F] to-yellow-300 shadow-[0_0_20px_rgba(197,155,95,0.4)]'
+        : 'bg-gradient-to-tr from-emerald-600 via-emerald-400 to-teal-300 shadow-[0_0_20px_rgba(16,185,129,0.4)]';
 
     return (
       <div className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
@@ -282,13 +282,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <span
-                className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider shadow-xs ${
-                  isCurator
+                className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider shadow-xs ${isCurator
                     ? 'bg-red-600 text-white'
                     : isMember
-                    ? 'bg-amber-500 text-black'
-                    : 'bg-emerald-600 text-white'
-                }`}
+                      ? 'bg-amber-500 text-black'
+                      : 'bg-emerald-600 text-white'
+                  }`}
               >
                 {roleLabel}
               </span>
@@ -530,8 +529,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   ? 'Doğrulanmış müze hesabınızla güvenle oturum açın'
                   : 'Sign in securely with your verified museum account'
                 : currentLang === 'tr'
-                ? 'Güçlü parolayla yeni müze üyeliği oluşturun'
-                : 'Create a secure museum membership'}
+                  ? 'Güçlü parolayla yeni müze üyeliği oluşturun'
+                  : 'Create a secure museum membership'}
             </p>
           </div>
           <button
@@ -577,11 +576,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setActiveTab('login');
                 setErrorMsg(null);
               }}
-              className={`py-2 rounded-lg font-semibold transition-all cursor-pointer ${
-                activeTab === 'login'
+              className={`py-2 rounded-lg font-semibold transition-all cursor-pointer ${activeTab === 'login'
                   ? 'bg-white text-[#111113] shadow-xs'
                   : 'text-stone-500 hover:text-stone-800'
-              }`}
+                }`}
             >
               {currentLang === 'tr' ? 'Giriş Yap' : 'Sign In'}
             </button>
@@ -591,11 +589,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setActiveTab('register');
                 setErrorMsg(null);
               }}
-              className={`py-2 rounded-lg font-semibold transition-all cursor-pointer ${
-                activeTab === 'register'
+              className={`py-2 rounded-lg font-semibold transition-all cursor-pointer ${activeTab === 'register'
                   ? 'bg-white text-[#111113] shadow-xs'
                   : 'text-stone-500 hover:text-stone-800'
-              }`}
+                }`}
             >
               {currentLang === 'tr' ? 'Kayıt Ol' : 'Register'}
             </button>
@@ -662,8 +659,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {lockoutSec > 0
                   ? `${lockoutSec} sn bekleyin...`
                   : currentLang === 'tr'
-                  ? 'Güvenli Giriş Yap'
-                  : 'Sign In Securely'}
+                    ? 'Güvenli Giriş Yap'
+                    : 'Sign In Securely'}
               </button>
             </form>
           ) : (
@@ -703,13 +700,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </label>
                   {registerPassword && (
                     <span
-                      className={`text-[10px] font-mono font-bold ${
-                        strength.score >= 4
+                      className={`text-[10px] font-mono font-bold ${strength.score >= 4
                           ? 'text-emerald-700'
                           : strength.score >= 2
-                          ? 'text-amber-700'
-                          : 'text-red-600'
-                      }`}
+                            ? 'text-amber-700'
+                            : 'text-red-600'
+                        }`}
                     >
                       {currentLang === 'tr' ? strength.labelTr : strength.labelEn}
                     </span>
@@ -730,15 +726,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       {[1, 2, 3, 4].map((step) => (
                         <div
                           key={step}
-                          className={`h-1 rounded-full transition-colors ${
-                            strength.score >= step
+                          className={`h-1 rounded-full transition-colors ${strength.score >= step
                               ? strength.score >= 4
                                 ? 'bg-emerald-500'
                                 : strength.score >= 2
-                                ? 'bg-amber-500'
-                                : 'bg-red-500'
+                                  ? 'bg-amber-500'
+                                  : 'bg-red-500'
                               : 'bg-stone-200'
-                          }`}
+                            }`}
                         />
                       ))}
                     </div>

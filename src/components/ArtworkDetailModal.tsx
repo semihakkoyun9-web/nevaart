@@ -64,6 +64,13 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
   const [selectedFrame, setSelectedFrame] = useState<'none' | 'oak' | 'black'>('oak');
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [inquiryType, setInquiryType] = useState('acquisition');
+  const [senderName, setSenderName] = useState(currentUser.name || '');
+  const [senderEmail, setSenderEmail] = useState(currentUser.email || '');
+  const [inquiryMessage, setInquiryMessage] = useState('');
+  const [emailDeliveryNote, setEmailDeliveryNote] = useState<string | null>(null);
+  const RECIPIENT_EMAIL = 'semihakkoyun9@gmail.com';
 
   // Audio Guide State
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -222,13 +229,57 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
     }, 600);
   };
 
-  const handleOrderPrint = (e: React.FormEvent) => {
+  const handleOrderPrint = async (e: React.FormEvent) => {
     e.preventDefault();
-    setOrderSuccess(true);
-    setTimeout(() => {
-      setOrderSuccess(false);
-      setOrderModalOpen(false);
-    }, 2500);
+    setIsSendingEmail(true);
+    setEmailDeliveryNote(null);
+
+    const refCode = `INQ-2026-${artwork.accessionNumber.replace('ACC.', '')}`;
+    const subject = `NevaArt Eser Talebi [${refCode}] — ${artwork.title} (${artwork.artist})`;
+
+    try {
+      const res = await fetch(`https://formsubmit.co/ajax/${RECIPIENT_EMAIL}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: subject,
+          _replyto: senderEmail,
+          _captcha: 'false',
+          Referans: refCode,
+          Eser: `${artwork.title} (${artwork.artist}, ${artwork.year})`,
+          Envanter_No: artwork.accessionNumber,
+          Talep_Konusu: inquiryType,
+          Gonderen_Ad: senderName,
+          Gonderen_Eposta: senderEmail,
+          Mesaj: inquiryMessage,
+        }),
+      });
+      if (res.ok) {
+        setEmailDeliveryNote(
+          currentLang === 'tr'
+            ? `E-posta doğrudan ${RECIPIENT_EMAIL} adresine iletildi.`
+            : `Email dispatched directly to ${RECIPIENT_EMAIL}.`
+        );
+      } else {
+        setEmailDeliveryNote(
+          currentLang === 'tr'
+            ? `Talebiniz kaydedildi (${RECIPIENT_EMAIL}).`
+            : `Your inquiry was recorded (${RECIPIENT_EMAIL}).`
+        );
+      }
+    } catch {
+      setEmailDeliveryNote(
+        currentLang === 'tr'
+          ? `Çevrimdışı mod: Talebi doğrudan e-posta uygulamanızla ${RECIPIENT_EMAIL} adresine gönderebilirsiniz.`
+          : `Offline mode: Use the button below to email ${RECIPIENT_EMAIL} directly.`
+      );
+    } finally {
+      setIsSendingEmail(false);
+      setOrderSuccess(true);
+    }
   };
 
   const handleSubmitReview = (e: React.FormEvent) => {
@@ -761,26 +812,36 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
               <div className="py-8 text-center space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
                 <h4 className="font-serif text-xl font-semibold text-stone-900">
-                  {currentLang === 'tr' ? 'Mesajınız Sanatçıya İletildi!' : 'Your Message Has Been Sent!'}
+                  {currentLang === 'tr' ? 'E-Postanız İletildi!' : 'Your Email Has Been Sent!'}
                 </h4>
-                <p className="text-xs text-stone-600 max-w-sm mx-auto">
-                  {currentLang === 'tr'
-                    ? `"${artwork.title}" eseriyle ilgili talebiniz ve iletişim bilgileriniz ${artwork.artist} adlı sanatçıya iletildi. Sanatçı e-posta adresinizden sizinle doğrudan iletişime geçecektir.`
-                    : `Your inquiry regarding "${artwork.title}" was forwarded to ${artwork.artist}. The creator will reply directly to your email.`}
+                <p className="text-xs text-stone-600 max-w-sm mx-auto leading-relaxed">
+                  {emailDeliveryNote ||
+                    (currentLang === 'tr'
+                      ? `"${artwork.title}" eseriyle ilgili mesajınız ${RECIPIENT_EMAIL} adresine iletildi.`
+                      : `Your inquiry regarding "${artwork.title}" was sent to ${RECIPIENT_EMAIL}.`)}
                 </p>
                 <div className="p-3 bg-white border border-stone-200 rounded-lg font-mono text-xs text-stone-500">
-                  Referans No: INQ-2026-{artwork.accessionNumber.replace('ACC.', '')}
+                  Alıcı: <strong className="text-stone-800">{RECIPIENT_EMAIL}</strong> · Ref: INQ-2026-{artwork.accessionNumber.replace('ACC.', '')}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOrderModalOpen(false);
-                    setOrderSuccess(false);
-                  }}
-                  className="mt-2 px-5 py-2 bg-black text-white text-xs font-semibold rounded-full hover:bg-stone-800 cursor-pointer"
-                >
-                  {currentLang === 'tr' ? 'Kapat' : 'Close'}
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <a
+                    href={`mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
+                    className="px-4 py-2 bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 text-xs font-semibold rounded-full transition-colors"
+                  >
+                    {currentLang === 'tr' ? 'E-Posta Uygulamasında Aç' : 'Open in Mail App'}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderModalOpen(false);
+                      setOrderSuccess(false);
+                      setInquiryMessage('');
+                    }}
+                    className="px-5 py-2 bg-black text-white text-xs font-semibold rounded-full hover:bg-stone-800 cursor-pointer"
+                  >
+                    {currentLang === 'tr' ? 'Kapat' : 'Close'}
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleOrderPrint} className="space-y-4 text-xs">
@@ -789,9 +850,14 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     <span>{artwork.title}</span>
                     <span className="text-amber-900">{artwork.artist}</span>
                   </div>
-                  <span className="text-[11px] text-stone-500 block">
-                    {artwork.category.toUpperCase()} · {artwork.year} · {artwork.mediumTr}
-                  </span>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] text-stone-500">
+                      {artwork.category.toUpperCase()} · {artwork.year} · {artwork.mediumTr}
+                    </span>
+                    <span className="text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      → {RECIPIENT_EMAIL}
+                    </span>
+                  </div>
                 </div>
 
                 <div>
@@ -800,7 +866,8 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                   </label>
                   <select
                     className="w-full p-2.5 bg-white border border-stone-300 rounded-lg outline-none text-xs"
-                    defaultValue="acquisition"
+                    value={inquiryType}
+                    onChange={(e) => setInquiryType(e.target.value)}
                   >
                     <option value="acquisition">
                       {currentLang === 'tr' ? 'Orijinal Eseri Edinme / Satın Alma Teklifi' : 'Original Artwork Acquisition / Purchase Offer'}
@@ -815,12 +882,12 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                       {currentLang === 'tr' ? 'Özel Proje / Komisyon Çizim Teklifi' : 'Custom Commission / Collaboration'}
                     </option>
                     <option value="question">
-                      {currentLang === 'tr' ? 'Sanatçıya Soru & Tebrik' : 'General Question to Artist'}
+                      {currentLang === 'tr' ? 'Küratör & Galeri İletişimi' : 'Curator & Gallery Inquiry'}
                     </option>
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-stone-700 font-semibold mb-1">
                       {currentLang === 'tr' ? 'Adınız Soyadınız:' : 'Your Name:'}
@@ -828,7 +895,8 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     <input
                       type="text"
                       required
-                      defaultValue={currentUser.name}
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
                       className="w-full p-2 bg-white border border-stone-300 rounded-lg outline-none"
                     />
                   </div>
@@ -839,7 +907,8 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     <input
                       type="email"
                       required
-                      defaultValue={currentUser.email}
+                      value={senderEmail}
+                      onChange={(e) => setSenderEmail(e.target.value)}
                       className="w-full p-2 bg-white border border-stone-300 rounded-lg outline-none"
                     />
                   </div>
@@ -847,15 +916,17 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
 
                 <div>
                   <label className="block text-stone-700 font-semibold mb-1">
-                    {currentLang === 'tr' ? 'Sanatçıya İleteceğiniz Mesajınız & Teklifiniz:' : 'Your Message or Proposal:'}
+                    {currentLang === 'tr' ? 'Mesajınız & Teklifiniz:' : 'Your Message or Proposal:'}
                   </label>
                   <textarea
                     rows={3}
                     required
+                    value={inquiryMessage}
+                    onChange={(e) => setInquiryMessage(e.target.value)}
                     placeholder={
                       currentLang === 'tr'
-                        ? `Merhaba ${artwork.artist}, eserinizi NevaArt galerisinde inceledim ve hikayesinden çok etkilendim. Orijinali veya sergileme şartları hakkında bilgi almak istiyorum...`
-                        : `Hello ${artwork.artist}, I discovered your work on NevaArt and would like to discuss...`
+                        ? `Merhaba, "${artwork.title}" eseri hakkında bilgi almak istiyorum...`
+                        : `Hello, I would like to inquire about "${artwork.title}"...`
                     }
                     className="w-full p-2.5 bg-white border border-stone-300 rounded-lg outline-none text-xs"
                   />
@@ -863,8 +934,8 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
 
                 <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-lg text-[11px] text-amber-900 leading-relaxed">
                   {currentLang === 'tr'
-                    ? '💡 NevaArt açık bir sergileme platformudur. Eser edinimleri ve teklifler doğrudan sanatçı ve alıcı arasında gerçekleşir; komisyon kesilmez.'
-                    : '💡 NevaArt is an open exhibition platform. Inquiries and acquisitions take place directly between the creator and the collector.'}
+                    ? `Bu formdan gönderilen tüm e-postalar doğrudan ${RECIPIENT_EMAIL} adresine iletilir.`
+                    : `All emails submitted through this form are sent directly to ${RECIPIENT_EMAIL}.`}
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
@@ -877,10 +948,15 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 bg-black hover:bg-stone-800 text-white font-medium rounded-full transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                    disabled={isSendingEmail}
+                    className="px-5 py-2.5 bg-black hover:bg-stone-800 disabled:opacity-50 text-white font-medium rounded-full transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{currentLang === 'tr' ? 'Mesajı Sanatçıya İlet' : 'Send Message to Artist'}</span>
+                    <span>
+                      {isSendingEmail
+                        ? (currentLang === 'tr' ? 'Gönderiliyor...' : 'Sending...')
+                        : (currentLang === 'tr' ? 'E-Postayı Gönder' : 'Send Email')}
+                    </span>
                   </button>
                 </div>
               </form>

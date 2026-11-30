@@ -186,22 +186,25 @@ switch ($action) {
 
         $refNo = 'INQ-2026-' . str_replace('ACC.', '', $accessionNo) . '-' . random_int(10, 99);
 
-        // PHP mail() çağrısı (XAMPP lokal ortamda hata bastırılarak çalıştırılır ve veritabanına kaydedilir)
+        // PHP mail() çağrısı — Tüm e-postalar semihakkoyun9@gmail.com adresine iletilir
+        $recipientEmail = 'semihakkoyun9@gmail.com';
         $subject = "NevaArt Eser İletişim Talebi [{$refNo}]";
         $headers = "From: noreply@nevaart.org\r\nReply-To: {$senderEmail}\r\nContent-Type: text/plain; charset=UTF-8";
-        @mail('curator@nevaart.org', $subject, "Gönderen: {$senderName} ({$senderEmail})\nKonu: {$inquiryType}\n\n{$message}", $headers);
+        @mail($recipientEmail, $subject, "Gönderen: {$senderName} ({$senderEmail})\nKonu: {$inquiryType}\n\n{$message}", $headers);
 
         $record = $db->addInquiry([
             'artworkId' => $artworkId,
             'inquiryType' => $inquiryType,
             'senderName' => $senderName,
             'senderEmail' => $senderEmail,
+            'recipientEmail' => $recipientEmail,
             'message' => $message,
             'referenceNo' => $refNo
         ]);
 
         echo json_encode([
             'status' => 'success',
+            'recipient' => $recipientEmail,
             'referenceNo' => $refNo,
             'inquiry' => $record
         ], JSON_UNESCAPED_UNICODE);
@@ -215,8 +218,11 @@ switch ($action) {
             exit;
         }
         $db->addSubscriber($email);
+        $subHeaders = "From: noreply@nevaart.org\r\nReply-To: {$email}\r\nContent-Type: text/plain; charset=UTF-8";
+        @mail('semihakkoyun9@gmail.com', "NevaArt Yeni E-Bülten Abonesi: {$email}", "Yeni abone kaydı: {$email}\nTarih: " . date('d.m.Y H:i'), $subHeaders);
         echo json_encode([
             'status' => 'success',
+            'recipient' => 'semihakkoyun9@gmail.com',
             'message' => $currentLang === 'tr' ? 'Kayıt Yapıldı' : 'Subscribed'
         ], JSON_UNESCAPED_UNICODE);
         break;

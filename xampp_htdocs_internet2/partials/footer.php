@@ -145,7 +145,9 @@
         </h4>
         <div class="space-y-2.5 text-stone-400">
           <p>Valikonağı Caddesi No: 48, Nişantaşı, İstanbul</p>
-          <p class="font-mono text-stone-300">curator@nevaart.org</p>
+          <p class="font-mono text-stone-300">
+            <a href="mailto:semihakkoyun9@gmail.com" class="hover:text-white transition-colors">semihakkoyun9@gmail.com</a>
+          </p>
           <p class="font-mono text-stone-300">+90 (212) 284 90 26</p>
           <p class="text-[11px] text-stone-500 leading-relaxed pt-1">
             <?= $currentLang === 'tr'
