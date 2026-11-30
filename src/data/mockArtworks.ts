@@ -1,51 +1,11 @@
 import { Artwork, ArtworkCategory, CuratorReview } from '../types';
+import { allCuratedMasterpieces, expandedCategories } from './curatedMasterpieces';
 
-// GERÇEK MÜZE VERİ SETİ: 60 Orijinal Başyapıt (The Met + Cleveland Museum of Art Open Access CC0)
-
-export const initialCategories: ArtworkCategory[] = [
-    {
-        "id": "illustration",
-        "nameTr": "Empresyonizm & Ukiyo-e",
-        "nameEn": "Impressionism & Ukiyo-e",
-        "descriptionTr": "Van Gogh, Hokusai, Cézanne ve klasik ustaların başyapıtları.",
-        "descriptionEn": "Masterpieces of Impressionism, Ukiyo-e, and fine painting.",
-        "count": 26
-    },
-    {
-        "id": "street",
-        "nameTr": "Portre & Günlük Yaşam",
-        "nameEn": "Portraits & Daily Life",
-        "descriptionTr": "Vermeer, Degas ve Avrupa ustalarının insan ve ışık etütleri.",
-        "descriptionEn": "Intimate studies of light and human character.",
-        "count": 54
-    },
-    {
-        "id": "digital",
-        "nameTr": "Renk Teorisi & Natürmort",
-        "nameEn": "Color Theory & Still Life",
-        "descriptionTr": "Yüksek kromatik enerji, natürmort ve tamamlayıcı renk bilimi eserleri.",
-        "descriptionEn": "Iconic studies of chromatic intensity and color science.",
-        "count": 28
-    },
-    {
-        "id": "architecture",
-        "nameTr": "Peyzaj & Mekân Sanatı",
-        "nameEn": "Landscape & Spatial Art",
-        "descriptionTr": "Manet, Renoir, Bruegel ve peyzaj ustalarının panoramik doğa eserleri.",
-        "descriptionEn": "Panoramic landscapes and spatial compositions.",
-        "count": 42
-    },
-    {
-        "id": "concept",
-        "nameTr": "Tarih & Mitoloji Başyapıtları",
-        "nameEn": "History & Mythology",
-        "descriptionTr": "David, Poussin, Leutze ve tarihsel sahne başyapıtları.",
-        "descriptionEn": "Monumental historical and mythological canvases.",
-        "count": 50
-    }
-];
+// GENİŞLETİLMİŞ MÜZE VERİ SETİ: Türk, Osmanlı ve Dünyaca Ünlü Başyapıtlar + The Met & Cleveland Açık Erişim Koleksiyonu
+export const initialCategories: ArtworkCategory[] = expandedCategories;
 
 export const initialArtworks: Artwork[] = [
+    ...allCuratedMasterpieces,
     {
         "id": 1,
         "slug": "van-gogh-wheat-field-with-cypresses",

@@ -21,10 +21,11 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
 
   const eraTabs: { id: 'all' | ArtQuote['era']; labelTr: string; labelEn: string }[] = [
     { id: 'all', labelTr: `Tümü (${artQuotes.length})`, labelEn: `All (${artQuotes.length})` },
-    { id: 'historians', labelTr: 'Sanat Tarihçileri', labelEn: 'Art Historians' },
-    { id: 'impressionism', labelTr: 'Empresyonizm & Ukiyo-e', labelEn: 'Impressionism & Ukiyo-e' },
+    { id: 'ottoman_turkish', labelTr: '🇹🇷 Türk & Osmanlı Düşünürleri', labelEn: '🇹🇷 Turkish & Ottoman Thinkers' },
     { id: 'renaissance', labelTr: 'Rönesans & Barok', labelEn: 'Renaissance & Baroque' },
+    { id: 'impressionism', labelTr: 'Empresyonizm & Ukiyo-e', labelEn: 'Impressionism & Ukiyo-e' },
     { id: 'modern', labelTr: 'Modern Ustalar', labelEn: 'Modern Masters' },
+    { id: 'historians', labelTr: 'Sanat Tarihçileri', labelEn: 'Art Historians' },
   ];
 
   const featuredQuote = artQuotes[0];

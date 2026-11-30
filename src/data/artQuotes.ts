@@ -2,7 +2,7 @@ export interface ArtQuote {
   id: number;
   name: string;
   initials: string;
-  era: 'historians' | 'impressionism' | 'renaissance' | 'modern';
+  era: 'historians' | 'impressionism' | 'renaissance' | 'modern' | 'ottoman_turkish';
   roleTr: string;
   roleEn: string;
   source: string;
@@ -352,7 +352,7 @@ export const artQuotes: ArtQuote[] = [
     id: 29,
     name: 'Osman Hamdi Bey',
     initials: 'OH',
-    era: 'impressionism',
+    era: 'ottoman_turkish',
     roleTr: 'Ressam, Arkeolog & Müze Kurucusu',
     roleEn: 'Painter, Archaeologist & Museum Founder',
     source: 'Sanayi-i Nefise Mektebi Kuruluş Notları',
@@ -364,12 +364,156 @@ export const artQuotes: ArtQuote[] = [
     id: 30,
     name: 'Bedri Rahmi Eyüboğlu',
     initials: 'BE',
-    era: 'modern',
+    era: 'ottoman_turkish',
     roleTr: 'Ressam, Şair & Akademi Hocası',
     roleEn: 'Painter, Poet & Academy Professor',
     source: 'Resme Başlarken',
     year: '1956',
     commentTr: 'Güzel olan her şeyde halkın el emeğinden, doğanın sabrından ve rengin dürüstlüğünden bir parça vardır; resim gözle değil yürekle görülür.',
     commentEn: 'In everything truly beautiful there is a trace of craft, nature’s patience, and the honesty of color; a painting is seen not only with the eye, but with the heart.'
+  },
+  {
+    id: 31,
+    name: 'Mevlânâ Celâleddîn-i Rûmî',
+    initials: 'MC',
+    era: 'ottoman_turkish',
+    roleTr: 'Mutasavvıf, Şair & Düşünür',
+    roleEn: 'Mystic Philosopher & Poet',
+    source: 'Mesnevî-i Ma’nevî',
+    year: '1260',
+    commentTr: 'Güzellik baktığın şeyde değil, baktığın yerdedir. Göz rengi ve sureti görür; gönül ise o suretin ardındaki ebedi manayı hisseder.',
+    commentEn: 'Beauty is not in the object you behold, but in the vision itself. The eye sees surface color and form, but the heart perceives the eternal meaning behind it.'
+  },
+  {
+    id: 32,
+    name: 'Yunus Emre',
+    initials: 'YE',
+    era: 'ottoman_turkish',
+    roleTr: 'Halk Şairi & Gönül Mimarı',
+    roleEn: 'Poet of Humanity & Soul',
+    source: 'Divân-ı Yunus Emre',
+    year: '1300',
+    commentTr: 'Cümleler doğrudur sen doğru isen, doğruluk bulunmaz sen eğri isen. Sanat, insanın Hakk’ı ve hakikati ararken kendi özünü aynada seyretmesidir.',
+    commentEn: 'All words ring true if you yourself are true. Art is the mirror in which humanity contemplates its essence while seeking the divine truth.'
+  },
+  {
+    id: 33,
+    name: 'Mimar Sinan',
+    initials: 'MS',
+    era: 'ottoman_turkish',
+    roleTr: 'Hassa Başmimarı · Selimiye & Süleymaniye',
+    roleEn: 'Chief Imperial Architect · Sublime Ottoman Master',
+    source: 'Tezkiretü’l-Bünyan',
+    year: '1575',
+    commentTr: 'Yaptığım her kubbe, gök kubbenin bir yankısıdır; her taş, nizam ve ahengin mütevazı bir harcıdır. Eser, ustasının faniliğini aşan tek tevazu mührüdür.',
+    commentEn: 'Every dome I raised is an echo of the firmament above; every stone is mortar for harmony and divine order. Architecture is the humble seal outlasting mortality.'
+  },
+  {
+    id: 34,
+    name: 'Abdülcelil Levni',
+    initials: 'AL',
+    era: 'ottoman_turkish',
+    roleTr: 'Lale Devri Başnakkaşı & Minyatür Ustası',
+    roleEn: 'Tulip Era Imperial Chief Miniaturist',
+    source: 'Surname-i Vehbi Şerhi',
+    year: '1720',
+    commentTr: 'Nakkaşın marifeti, sarayın ihtişamını halkın coşkulu tebessümüyle buluşturup minyatürün zarif sınırlarında ölümsüzleştirmektir.',
+    commentEn: 'The miniaturist’s virtue lies in marrying the majesty of the court with the vibrant smile of the people within the delicate bounds of paper.'
+  },
+  {
+    id: 35,
+    name: 'Şeker Ahmet Paşa',
+    initials: 'ŞA',
+    era: 'ottoman_turkish',
+    roleTr: 'Asker Ressam · Doğa & Işık Ustası',
+    roleEn: 'Pioneering Ottoman Military Landscape Painter',
+    source: 'Paris ve İstanbul Sergi Mektupları',
+    year: '1895',
+    commentTr: 'Ormanın ıssızlığına girdiğimde fırçam Tanrı’nın sessizliğini boyamaya çalışır. Ağaçlar arasındaki bir karacanın ürkek bakışında tüm evrenin masumiyeti gizlidir.',
+    commentEn: 'When I step into the forest silence, my brush strives to paint God’s tranquility. In the timid gaze of a roe deer, the innocence of the entire cosmos is held.'
+  },
+  {
+    id: 36,
+    name: 'İbrahim Çallı',
+    initials: 'İÇ',
+    era: 'ottoman_turkish',
+    roleTr: 'Empresyonist Ressam · Çallı Kuşağı Lideri',
+    roleEn: 'Leader of Turkish Impressionism',
+    source: 'Akademi Resim Sohbetleri',
+    year: '1925',
+    commentTr: 'Işık ve güneş bu toprakların can damarıdır. Milli Mücadele’nin zeybeklerini ve Anadolu’nun bereketini donuk renklerle değil, alev alev parlayan bir aşkla boyadık.',
+    commentEn: 'Sunlight is the vital pulse of this land. We painted the heroes of national independence not with dull tones, but with the blazing chromatic fervor of love.'
+  },
+  {
+    id: 37,
+    name: 'Abidin Dino',
+    initials: 'AD',
+    era: 'ottoman_turkish',
+    roleTr: 'Ressam, Çizer, Yazar & D Grubu Kurucusu',
+    roleEn: 'Modern Painter, Draughtsman & D Group Co-founder',
+    source: 'Gören Gözün Şiiri',
+    year: '1961',
+    commentTr: 'Mutluluğun resmi tek bir fırça darbesine sığmaz; mutluluk, insanın boyun eğmeden, özgürce ve onurla çizdiği her bir nefeste saklıdır.',
+    commentEn: 'A painting of happiness cannot be contained in a single brushstroke; happiness resides in every breath drawn with freedom, dignity, and courage.'
+  },
+  {
+    id: 38,
+    name: 'Fikret Muallâ',
+    initials: 'FM',
+    era: 'ottoman_turkish',
+    roleTr: 'Ekspresyonist & Bohem Ressam',
+    roleEn: 'Expressionist Master of Paris and Istanbul',
+    source: 'Paris Mektupları',
+    year: '1954',
+    commentTr: 'Benim için renk, yaşama tutunmanın tek sığınağıdır. Paris’in kahvehanelerinde veya caz kulüplerinde kaybolurken fırçam bana içimdeki İstanbul’u fısıldar.',
+    commentEn: 'Color is my only sanctuary in life. As I wander the cafes of Paris, each stroke of gouache whispers memories of the Istanbul deep inside my soul.'
+  },
+  {
+    id: 39,
+    name: 'Ahmet Hamdi Tanpınar',
+    initials: 'AT',
+    era: 'ottoman_turkish',
+    roleTr: 'Edebiyatçı, Sanat ve Estetik Düşünürü',
+    roleEn: 'Novelist, Essayist & Aesthetician',
+    source: 'Beş Şehir & Huzur',
+    year: '1946',
+    commentTr: 'Ne içindeyim zamanın, ne de büsbütün dışında; yekpare, geniş bir anın parçalanmaz akışında... Büyük sanat eserleri zamanı durduran ebediyet pencereleridir.',
+    commentEn: 'Neither am I inside time, nor entirely outside it; in the undivided flow of a seamless, vast moment. Great artworks are portals that conquer time.'
+  },
+  {
+    id: 40,
+    name: 'Yahya Kemal Beyatlı',
+    initials: 'YK',
+    era: 'ottoman_turkish',
+    roleTr: 'Şair & Kültür Tarihçisi',
+    roleEn: 'Poet & Cultural Historian',
+    source: 'Kendi Gök Kubbemiz',
+    year: '1927',
+    commentTr: 'Ne harâbîyim ne harâbâtîyim / Kökü mâzîde olan âtîyim... Bir milletin sanatı, geçmişin ulu çınarlarından beslenip geleceğin ufuklarına dal budak salmalıdır.',
+    commentEn: 'Neither obsolete nor reckless; I am the future rooted deeply in the past. A civilization’s art must draw strength from its heritage while reaching toward new horizons.'
+  },
+  {
+    id: 41,
+    name: 'Hoca Ali Rıza',
+    initials: 'HR',
+    era: 'ottoman_turkish',
+    roleTr: 'Peyzaj ve İstanbul Ressamı',
+    roleEn: 'Master of Old Istanbul and Bosphorus Landscapes',
+    source: 'Üsküdar Defterleri',
+    year: '1912',
+    commentTr: 'Bir çınar gölgesi, ahşap bir mahalle çeşmesi ve erguvan rengi sular... Sanat, kaybolup giden güzellikleri gelecek nesillere sevgiyle emanet etmektir.',
+    commentEn: 'The shade of a plane tree, a wooden neighborhood fountain, and redbud waters. Art is the loving entrustment of fleeting beauty to future generations.'
+  },
+  {
+    id: 42,
+    name: 'Mihri Müşfik Hanım',
+    initials: 'MM',
+    era: 'ottoman_turkish',
+    roleTr: 'İlk Kadın Ressam & İnas Akademisi Kurucusu',
+    roleEn: 'Pioneering First Female Turkish Academy Founder',
+    source: 'İnas Sanayi-i Nefise Hatıratı',
+    year: '1919',
+    commentTr: 'Kadının fırçası sadece tuvali değil, cemiyetin ufkunu da aydınlatır. Sanatta cesaret, önyargıların zincirini kıran en soylu ışıktır.',
+    commentEn: 'A woman’s brush illuminates not only the canvas, but the horizon of society. In art, courage is the noblest flame breaking the chains of prejudice.'
   }
 ];

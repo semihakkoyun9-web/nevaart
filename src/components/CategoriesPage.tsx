@@ -2,7 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { Artwork, ArtworkCategory } from '../types';
 import { COLOR_FAMILIES, computeArtworkColorDensity } from '../utils/colorSearch';
 import { artworkMatchesQuery, scoreArtwork } from '../utils/artworkSearch';
-import { ArrowLeft, Palette, Search, Heart, ArrowUpRight, SlidersHorizontal, Landmark, Calendar, X } from 'lucide-react';
+import { ArrowLeft, Palette, Search, Heart, ArrowUpRight, SlidersHorizontal, Landmark, Globe, X } from 'lucide-react';
+import { TimelineRuler } from './TimelineRuler';
+import { getArtworkOrigin, matchesRegionFilter, REGION_FILTERS } from '../utils/artworkOrigin';
 
 interface CategoriesPageProps {
   artworks: Artwork[];
@@ -32,12 +34,15 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedColor, setSelectedColor] = useState<string>('all');
   const [customHex, setCustomHex] = useState<string>('#204E8A');
-  const [selectedCentury, setSelectedCentury] = useState<string>('all');
+  const [yearRange, setYearRange] = useState<[number, number]>([1400, 2026]);
+  const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [selectedMuseum, setSelectedMuseum] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'color' | 'year_asc' | 'year_desc' | 'title'>('color');
   const [searchQuery, setSearchQuery] = useState<string>(initialSearchQuery);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 24;
+
+  const artworkYears = useMemo(() => artworks.map((a) => a.year).filter(Boolean), [artworks]);
 
   React.useEffect(() => {
     if (initialSearchQuery !== undefined) {
@@ -47,7 +52,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCategory, selectedColor, customHex, selectedCentury, selectedMuseum, sortBy, searchQuery]);
+  }, [selectedCategory, selectedColor, customHex, yearRange, selectedRegion, selectedMuseum, sortBy, searchQuery]);
 
   const colorCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -73,10 +78,11 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
         if (selectedColor !== 'all' && colorDensity < 8) return false;
 
-        if (selectedCentury === 'pre1700' && art.year >= 1700) return false;
-        if (selectedCentury === '1700s' && (art.year < 1700 || art.year >= 1800)) return false;
-        if (selectedCentury === '1800s' && (art.year < 1800 || art.year >= 1900)) return false;
-        if (selectedCentury === '1900s' && art.year < 1900) return false;
+        // Zaman Cetveli Yıl Aralığı Filtresi (1400–2026)
+        if (art.year < yearRange[0] || art.year > yearRange[1]) return false;
+
+        // Eserin Nereli Olduğu / Coğrafya & Ekol Filtresi
+        if (selectedRegion !== 'all' && !matchesRegionFilter(art, selectedRegion)) return false;
 
         if (selectedMuseum === 'met' && art.exhibitionLocation.city !== 'New York') return false;
         if (selectedMuseum === 'cma' && art.exhibitionLocation.city !== 'Cleveland') return false;
@@ -101,7 +107,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
     });
 
     return list;
-  }, [artworks, selectedCategory, selectedColor, customHex, selectedCentury, selectedMuseum, sortBy, searchQuery, likedIds]);
+  }, [artworks, selectedCategory, selectedColor, customHex, yearRange, selectedRegion, selectedMuseum, sortBy, searchQuery, likedIds]);
 
   const activeColorLabel =
     selectedColor === 'custom'
@@ -152,8 +158,8 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
         </div>
       </div>
 
-      {/* 5 Visual Category Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 mb-8">
+      {/* Detailed Visual Category Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5 mb-8">
         {categories.map((cat) => {
           const sample = artworks.find((a) => a.category === cat.id);
           const count = artworks.filter((a) => a.category === cat.id).length;
@@ -284,20 +290,20 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
           })}
         </div>
 
-        {/* Secondary Detailed Filters Row: Century, Museum, Sort */}
+        {/* Secondary Detailed Filters Row: Origin/Region, Museum, Sort */}
         <div className="pt-4 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
-            <Calendar className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Globe className="w-3.5 h-3.5 text-stone-500 shrink-0" />
             <select
-              value={selectedCentury}
-              onChange={(e) => setSelectedCentury(e.target.value)}
+              value={selectedRegion}
+              onChange={(e) => setSelectedRegion(e.target.value)}
               className="bg-transparent text-xs text-stone-800 outline-none w-full cursor-pointer"
             >
-              <option value="all">{currentLang === 'tr' ? 'Tüm Yüzyıllar' : 'All Centuries'}</option>
-              <option value="pre1700">{currentLang === 'tr' ? '15.–17. Yüzyıl (Rönesans & Barok)' : 'Pre-1700 (Renaissance & Baroque)'}</option>
-              <option value="1700s">{currentLang === 'tr' ? '18. Yüzyıl (Neoklasik)' : '18th Century'}</option>
-              <option value="1800s">{currentLang === 'tr' ? '19. Yüzyıl (Empresyonizm)' : '19th Century'}</option>
-              <option value="1900s">{currentLang === 'tr' ? '20. Yüzyıl (Modern)' : '20th Century'}</option>
+              {REGION_FILTERS.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.flag} {currentLang === 'tr' ? r.labelTr : r.labelEn}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -328,6 +334,44 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Quick Origin / Region Selection Pills */}
+        <div className="pt-3 border-t border-stone-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 shrink-0 mr-1">
+            {currentLang === 'tr' ? 'Eserin Kökeni:' : 'Artwork Origin:'}
+          </span>
+          {REGION_FILTERS.map((r) => {
+            const isSel = selectedRegion === r.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setSelectedRegion(r.id)}
+                className={`text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap transition-all duration-200 cursor-pointer font-medium border flex items-center gap-1.5 ${
+                  isSel
+                    ? 'bg-[#111113] text-white border-[#111113] shadow-xs'
+                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                }`}
+              >
+                <span>{r.flag}</span>
+                <span>{currentLang === 'tr' ? r.labelTr : r.labelEn}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Interactive Timeline Ruler (Zaman Cetveli: 1400 - 2026) */}
+      <div className="mb-8">
+        <TimelineRuler
+          minYear={1400}
+          maxYear={2026}
+          selectedRange={yearRange}
+          onChange={setYearRange}
+          currentLang={currentLang}
+          artworkYears={artworkYears}
+          filteredCount={rankedArtworks.length}
+        />
       </div>
 
       {/* Results Grid */}
@@ -340,11 +384,12 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
             onClick={() => {
               setSelectedCategory('all');
               setSelectedColor('all');
-              setSelectedCentury('all');
+              setYearRange([1400, 2026]);
+              setSelectedRegion('all');
               setSelectedMuseum('all');
               setSearchQuery('');
             }}
-            className="mt-4 px-5 py-2 bg-black text-white text-xs rounded-full cursor-pointer"
+            className="mt-4 px-5 py-2 bg-black text-white text-xs rounded-full cursor-pointer hover:bg-stone-800 transition-colors"
           >
             {currentLang === 'tr' ? 'Tüm Filtreleri Sıfırla' : 'Reset All Filters'}
           </button>
@@ -411,8 +456,19 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
-                  <div className="text-[10px] font-mono text-stone-400 uppercase tracking-wider mb-1">
-                    {art.accessionNumber} · {art.year} · {art.exhibitionLocation.city}
+                  <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                    <span className="text-[10px] font-mono text-stone-400 uppercase tracking-wider">
+                      {art.accessionNumber} · {art.year}
+                    </span>
+                    {(() => {
+                      const origin = getArtworkOrigin(art, currentLang);
+                      return (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200/80 text-[10px] font-medium text-stone-700">
+                          <span>{origin.flag}</span>
+                          <span className="truncate max-w-[130px]">{origin.text}</span>
+                        </span>
+                      );
+                    })()}
                   </div>
                   <h3 className="font-serif text-lg font-bold text-stone-900 group-hover:text-amber-900 leading-snug">
                     {art.title}

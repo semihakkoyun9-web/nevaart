@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Artwork, CuratorReview, User, ColorSwatch, ColorAnalysisResult, PrintOption } from '../types';
 import { translations } from '../data/i18n';
 import { extractColorsFromImage } from '../utils/colorExtractor';
+import { getArtworkOrigin } from '../utils/artworkOrigin';
 import { WhatsAppModal } from './WhatsAppModal';
 import {
   X,
@@ -570,6 +571,20 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
 
                 {/* Metadata List */}
                 <dl className="mt-5 border-t border-b border-[#E8E2D9] divide-y divide-[#F5EFEB] text-xs">
+                  <div className="py-2.5 flex justify-between gap-4">
+                    <dt className="text-stone-500 font-sans">{currentLang === 'tr' ? 'Köken & Ekol (Nereli Olduğu)' : 'Origin & Cultural Heritage'}</dt>
+                    <dd className="text-stone-900 font-medium flex items-center gap-1.5">
+                      {(() => {
+                        const origin = getArtworkOrigin(artwork, currentLang);
+                        return (
+                          <>
+                            <span className="text-sm">{origin.flag}</span>
+                            <span>{origin.text}</span>
+                          </>
+                        );
+                      })()}
+                    </dd>
+                  </div>
                   <div className="py-2.5 flex justify-between gap-4">
                     <dt className="text-stone-500 font-sans">Teknik & Malzeme</dt>
                     <dd className="text-stone-900 font-medium text-right">{artwork.mediumTr}</dd>

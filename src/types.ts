@@ -53,7 +53,10 @@ export interface Artwork {
   artist: string;
   artistBioTr: string;
   artistBioEn: string;
-  category: 'digital' | 'street' | 'illustration' | 'concept' | 'architecture';
+  category: 'digital' | 'street' | 'illustration' | 'concept' | 'architecture' | 'turkish_ottoman' | 'renaissance' | string;
+  originTr?: string;
+  originEn?: string;
+  region?: 'turkish_ottoman' | 'european' | 'asian' | 'american' | 'middle_eastern' | 'world';
   year: number;
   mediumTr: string;
   mediumEn: string;

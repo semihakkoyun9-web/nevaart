@@ -33,7 +33,7 @@ function getSearchBlob(art: Artwork) {
   const cached = blobCache.get(art);
   if (cached) return cached;
   const primary = normalizeSearchText(
-    `${art.title} ${art.artist} ${art.accessionNumber} ${art.year}`
+    `${art.title} ${art.artist} ${art.accessionNumber} ${art.year} ${art.originTr || ''} ${art.originEn || ''} ${art.region || ''}`
   );
   const secondary = normalizeSearchText(
     [

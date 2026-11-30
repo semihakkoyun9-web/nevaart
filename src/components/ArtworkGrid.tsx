@@ -3,6 +3,7 @@ import { Artwork, ArtworkCategory } from '../types';
 import { translations } from '../data/i18n';
 import { COLOR_FAMILIES as SHARED_COLOR_FAMILIES, computeArtworkColorDensity } from '../utils/colorSearch';
 import { artworkMatchesQuery, scoreArtwork } from '../utils/artworkSearch';
+import { getArtworkOrigin } from '../utils/artworkOrigin';
 import { Search, Heart, ArrowUpRight, Palette, Award, X } from 'lucide-react';
 
 interface ArtworkGridProps {
@@ -46,6 +47,8 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
   }, [showOnlyFavorites]);
 
   const categoryLabels: Record<string, { tr: string; en: string }> = {
+    turkish_ottoman: { tr: 'TÜRK & OSMANLI', en: 'TURKISH & OTTOMAN' },
+    renaissance: { tr: 'RÖNESANS & KLASİK', en: 'RENAISSANCE & CLASSIC' },
     digital: { tr: 'RENK TEORİSİ', en: 'COLOR THEORY' },
     street: { tr: 'PORTRE & YAŞAM', en: 'PORTRAIT & LIFE' },
     illustration: { tr: 'EMPRESYONİZM & UKİYO-E', en: 'IMPRESSIONISM & UKIYO-E' },
@@ -316,12 +319,19 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
                 {/* Card Content */}
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-[10px] text-stone-500 font-mono mb-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-stone-500 font-mono mb-1.5">
                       <span>{art.accessionNumber}</span>
                       <span aria-hidden="true">·</span>
                       <span>{art.year}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="capitalize">{categoryLabels[art.category]?.[currentLang] || art.category}</span>
+                      {(() => {
+                        const origin = getArtworkOrigin(art, currentLang);
+                        return (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-stone-100 border border-stone-200/80 text-[9px] font-medium text-stone-700">
+                            <span>{origin.flag}</span>
+                            <span className="truncate max-w-[120px]">{origin.text}</span>
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <h3 className="font-serif text-lg font-bold text-stone-900 group-hover:text-amber-900 transition-colors leading-snug">
