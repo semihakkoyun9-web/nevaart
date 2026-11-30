@@ -411,6 +411,12 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                   src={art.imageUrl}
                   alt={art.title}
                   loading="lazy"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (!target.src.includes('museum-1.jpg')) {
+                      target.src = '/artworks/museum-1.jpg';
+                    }
+                  }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
 

@@ -81,7 +81,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'Created in 1906, this is Osman Hamdi Bey’s most famous masterpiece. A sage-like figure in traditional Ottoman garments patiently attempts to train tortoises with a reed flute, serving as an allegorical critique of the slow and arduous pace of modernization in the late Ottoman Empire.',
     technicalDetailsTr: 'Zengin oryantalist ışık kurgusu, çini kaplamalı pencere kemerleri, kırmızı kaftanın derin dokusu ve toprak zemin üzerindeki kaplumbağaların kabuk detayları kusursuz bir realizmle işlenmiştir.',
     technicalDetailsEn: 'The composition showcases masterfully rendered Iznik tiles, atmospheric sidelight filtering through the arched window, and intricate drapery work on the red kaftan.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/The_Tortoise_Trainer_%281906%29_-_Osman_Hamdi_Bey.jpg/800px-The_Tortoise_Trainer_%281906%29_-_Osman_Hamdi_Bey.jpg',
+    imageUrl: '/artworks/masterpiece-1001.jpg',
     colorPalette: [
       { hex: '#8C2B24', percentage: 34, name: 'Osmanlı Kırmızısı (Ottoman Crimson)', isDominant: true },
       { hex: '#C49E63', percentage: 26, name: 'Saray Altını & Çini Sarısı', isDominant: false },
@@ -123,7 +123,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'A masterwork depicting two men inspecting ornate weapons in an Ottoman bazaar workshop, full of rich fabric and metal textures.',
     technicalDetailsTr: 'Gümüş kakmalı kılıçlar, hançerler, sedef kaplamalar ve dökümlü kumaşların ışık yansımaları yüksek akademik ustalıkla yansıtılmıştır.',
     technicalDetailsEn: 'Virtuoso handling of reflective metal surfaces, mother-of-pearl inlays, and rich textile textures.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Osman_Hamdi_Bey_-_The_Weapon_Merchant_%281908%29.jpg/800px-Osman_Hamdi_Bey_-_The_Weapon_Merchant_%281908%29.jpg',
+    imageUrl: '/artworks/masterpiece-1002.jpg',
     colorPalette: [
       { hex: '#7D5A3C', percentage: 32, name: 'Ahşap & Bronz Kahve', isDominant: true },
       { hex: '#B8860B', percentage: 24, name: 'Eski Altın & Pirinç', isDominant: false },
@@ -165,7 +165,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'The historic portrait of Sultan Mehmed the Conqueror painted from life in Istanbul by Venetian master Gentile Bellini in 1480. The crowns on the archway represent the kingdoms under his rule.',
     technicalDetailsTr: 'Erken İtalyan Rönesansı yağlıboya tekniği; mermer kemer perspektifi, kürk yaka detayları ve altın yaldızlı süslemelerle Doğulu bir hükümdarın entelektüel ağırlığı tasvir edilir.',
     technicalDetailsEn: 'Early Renaissance chiaroscuro with precise perspective inside a carved classical archway.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Sultan_Mehmed_II_by_Gentile_Bellini_%281480%29.jpg/800px-Sultan_Mehmed_II_by_Gentile_Bellini_%281480%29.jpg',
+    imageUrl: '/artworks/masterpiece-1003.jpg',
     colorPalette: [
       { hex: '#7A1C1C', percentage: 36, name: 'Kraliyet Kırmızısı & Kaftan', isDominant: true },
       { hex: '#CBA135', percentage: 26, name: 'Bizans & Osmanlı Altını', isDominant: false },
@@ -207,7 +207,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'A poetic masterpiece of Ottoman landscape painting, portraying a fragile roe deer amidst monumental, moss-covered forest trees.',
     technicalDetailsTr: 'Barbizon ekolü ile Doğulu bir iç huzurun sentezi. Yeşil ve kahverenginin onlarca ara tonu, ağaç kabuğu dokuları ve ışık lekeleri büyüleyici bir atmosfer yaratır.',
     technicalDetailsEn: 'Synthesizing the French Barbizon school with a meditative Ottoman sensibility of nature.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/%C5%9Eeker_Ahmet_Pa%C5%9Fa_-_Roe_Deer_in_the_Forest.jpg/800px-%C5%9Eeker_Ahmet_Pa%C5%9Fa_-_Roe_Deer_in_the_Forest.jpg',
+    imageUrl: '/artworks/masterpiece-1004.jpg',
     colorPalette: [
       { hex: '#2F4F2F', percentage: 38, name: 'Derin Orman Yeşili', isDominant: true },
       { hex: '#5C4033', percentage: 28, name: 'Gövde & Ağaç Kabuğu Kahvesi', isDominant: false },
@@ -249,7 +249,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'The monumental heroic depiction of the Aegean irregular fighters (Zeybeks) resting during the Turkish War of Independence, bathed in vibrant Mediterranean sunlight.',
     technicalDetailsTr: 'Geniş ve cesur fırça vuruşları, Anadolu güneşinin oluşturduğu yüksek kontrastlı ışık-gölge oyunları ve figürlerin heykelsi dinamizmi.',
     technicalDetailsEn: 'Vibrant, bold Impressionist brushwork capturing the intense Anatolian sun with expressive warmth.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/%C4%B0brahim_%C3%87all%C4%B1_-_Zeybekler.jpg/800px-%C4%B0brahim_%C3%87all%C4%B1_-_Zeybekler.jpg',
+    imageUrl: '/artworks/masterpiece-1005.jpg',
     colorPalette: [
       { hex: '#C27D38', percentage: 35, name: 'Anadolu Toprağı & Güneş', isDominant: true },
       { hex: '#4A5B6E', percentage: 25, name: 'Zeybek Cepken Mavisi', isDominant: false },
@@ -291,7 +291,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'A nostalgic portrait of old Üsküdar with cantilevered wooden houses, neighborhood fountains, and cobblestone lanes.',
     technicalDetailsTr: 'Pastoral renk dengesi, yumuşak gölgeler, ahşabın eskiyip yıpranmış dokusunu veren minik fırça vuruşları.',
     technicalDetailsEn: 'Delicate plein-air impressionism with warm ochres and earthy pigments.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Hoca_Ali_R%C4%B1za_-_Streets_of_%C3%9Csk%C3%BCdar.jpg/800px-Hoca_Ali_R%C4%B1za_-_Streets_of_%C3%9Csk%C3%BCdar.jpg',
+    imageUrl: '/artworks/masterpiece-1006.jpg',
     colorPalette: [
       { hex: '#B58D5A', percentage: 36, name: 'Ahşap Konak Kahvesi', isDominant: true },
       { hex: '#87929E', percentage: 24, name: 'Marmara Göğü & Taş', isDominant: false },
@@ -333,7 +333,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'From the illuminated manuscript recording the 1720 imperial circumcision festival on the Golden Horn, showcasing acrobats walking on high ropes above water.',
     technicalDetailsTr: 'Geleneksel minyatürün iki boyutlu şemasını esneterek derinlik hissi yaratan figür dizilimi; canlı lapis lazuli, zencefre ve altın varak süslemeleri.',
     technicalDetailsEn: 'Mastery of decorative gold leaf, lapis lazuli blue, vermilion, and lively character expressions.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Levni_-_Surname-i_Vehbi_Festivities.jpg/800px-Levni_-_Surname-i_Vehbi_Festivities.jpg',
+    imageUrl: '/artworks/masterpiece-1007.jpg',
     colorPalette: [
       { hex: '#D4AF37', percentage: 34, name: 'Saray Yaldızı & Altın Varak', isDominant: true },
       { hex: '#1E3F66', percentage: 26, name: 'Haliç Çividi & Lapis', isDominant: false },
@@ -375,7 +375,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'The definitive 16th-century visual document of Istanbul, depicting Topkapı Palace, Hagia Sophia, and the Galata Tower in bird’s-eye isometric view.',
     technicalDetailsTr: 'İzometrik projeksiyon, topografik doğruluk ve dekoratif Türk minyatür estetiğinin eşsiz sentezi.',
     technicalDetailsEn: 'Early isometric urban cartography blended with exquisite Ottoman illuminative art.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Matrakci_Nasuh_-_Istanbul_Panorama_%281537%29.jpg/800px-Matrakci_Nasuh_-_Istanbul_Panorama_%281537%29.jpg',
+    imageUrl: '/artworks/masterpiece-1008.jpg',
     colorPalette: [
       { hex: '#8F714B', percentage: 35, name: 'Suriçi Toprak & Duvar', isDominant: true },
       { hex: '#3B6978', percentage: 25, name: 'Boğaz & Haliç Suyu', isDominant: false },
@@ -417,7 +417,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'A breathtaking Impressionist rendition of the Bosphorus, depicting traditional waterfront mansions and rowboats bathed in morning mist.',
     technicalDetailsTr: 'Işığın su üzerindeki titreşimlerini aktaran hafif ve akıcı tuşe vuruşları, pastel tonların ve su mavilerinin mükemmel dengesi.',
     technicalDetailsEn: 'Luminous depiction of aquatic reflections with delicate pastel tonalities.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Halil_Pa%C5%9Fa_-_View_from_the_Bosphorus.jpg/800px-Halil_Pa%C5%9Fa_-_View_from_the_Bosphorus.jpg',
+    imageUrl: '/artworks/masterpiece-1009.jpg',
     colorPalette: [
       { hex: '#779ECB', percentage: 38, name: 'Boğaziçi Sabah Mavisi', isDominant: true },
       { hex: '#C2A68D', percentage: 26, name: 'Aşı Boyalı Yalı Ahşabı', isDominant: false },
@@ -459,7 +459,7 @@ export const curatedTurkishOttomanArtworks: Artwork[] = [
     storyEn: 'A bold, historic self-portrait by the trailblazing first female Turkish painter, exuding modern confidence and artistic determination.',
     technicalDetailsTr: 'Pastel boyanın yumuşak geçişleri ile yüzdeki anatomik ve psikolojik ifadenin keskinliği arasındaki çarpıcı uyum.',
     technicalDetailsEn: 'Skillful blending of soft pastel textures with commanding psychological depth.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Mihri_M%C3%BC%C5%9Ffik_Han%C4%B1m_-_Otoportre.jpg/800px-Mihri_M%C3%BC%C5%9Ffik_Han%C4%B1m_-_Otoportre.jpg',
+    imageUrl: '/artworks/masterpiece-1010.jpg',
     colorPalette: [
       { hex: '#4A3B32', percentage: 38, name: 'Derin Kestane & Fon', isDominant: true },
       { hex: '#D7A780', percentage: 28, name: 'Ten Rengi & Işık', isDominant: false },
@@ -504,7 +504,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The most iconic painting in human history. Featuring the enigmatic smile of Lisa Gherardini and Leonardo’s revolutionary sfumato technique, blending tones without harsh lines.',
     technicalDetailsTr: 'Leonardo’nun imzasını taşıyan sfumato tekniği; onlarca şeffaf sır katmanı ile boyanmış, fırça izi bırakmayan dumanlı ton geçişleri ve atmosferik hava perspektifi.',
     technicalDetailsEn: 'Subtle sfumato glazes applied over years to achieve seamless transitions around eyes and mouth.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/800px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg',
+    imageUrl: '/artworks/masterpiece-2001.jpg',
     colorPalette: [
       { hex: '#4B3621', percentage: 36, name: 'Sfumato Toprak Kahvesi', isDominant: true },
       { hex: '#6B8E23', percentage: 24, name: 'Rönesans Zeytin Yeşili', isDominant: false },
@@ -546,7 +546,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'Often hailed as the Dutch Mona Lisa, this tronie captures an arresting glance over the shoulder, featuring the luminous glint of an oversized pearl earring.',
     technicalDetailsTr: 'Lapis lazuli mavisi türban, karanlık fon ile yüz arasındaki dramatik ışık zıtlığı (chiaroscuro) ve incinin üzerindeki minik beyaz ışık noktacığı.',
     technicalDetailsEn: 'Pure ultramarine pigments in the turban juxtaposed against a deep, dark glaze background.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/1665_Girl_with_a_Pearl_Earring.jpg/800px-1665_Girl_with_a_Pearl_Earring.jpg',
+    imageUrl: '/artworks/masterpiece-2002.jpg',
     colorPalette: [
       { hex: '#1C2951', percentage: 38, name: 'Saf Lapis Lazuli Mavisi', isDominant: true },
       { hex: '#DDB673', percentage: 26, name: 'Hardal Sarısı Kumaş', isDominant: false },
@@ -588,7 +588,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'Painted from memory in Saint-Rémy-de-Provence, this cosmic vision of swirling nebulae and blazing stars represents Van Gogh’s profound spiritual connection with nature.',
     technicalDetailsTr: 'Kalın boya tabakaları (impasto), ritmik dalgalı fırça vuruşları, kobalt mavisi ile krom sarısının dinamik tamamlayıcı renk karşıtlığı.',
     technicalDetailsEn: 'Thick impasto brushwork creating undulating rhythm and dynamic color tension.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/800px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg',
+    imageUrl: '/artworks/masterpiece-2003.jpg',
     colorPalette: [
       { hex: '#1C3B6F', percentage: 42, name: 'Gece Kobaltı & Lacivert', isDominant: true },
       { hex: '#F0C22E', percentage: 24, name: 'Girdap Yıldız Sarısı', isDominant: false },
@@ -630,7 +630,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The defining icon of modern existential angst. A solitary and ghostly figure on a pier clutching its face as the sky turns flaming blood-red.',
     technicalDetailsTr: 'Kan kırmızısı ve turuncu gökyüzü dalgaları, fiyordun soğuk mavileri ve iskelenin perspektif çizgilerinin yarattığı şiddetli psikolojik gerilim.',
     technicalDetailsEn: 'Unfiltered chromatic dissonance between searing vermilion skies and deep fjord blues.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Edvard_Munch%2C_1893%2C_The_Scream%2C_oil%2C_tempera_and_pastel_on_cardboard%2C_91_x_73_cm%2C_National_Gallery_of_Norway.jpg/800px-Edvard_Munch%2C_1893%2C_The_Scream%2C_oil%2C_tempera_and_pastel_on_cardboard%2C_91_x_73_cm%2C_National_Gallery_of_Norway.jpg',
+    imageUrl: '/artworks/masterpiece-2004.jpg',
     colorPalette: [
       { hex: '#D84A26', percentage: 38, name: 'Kan Göğü Turuncusu & Kızıl', isDominant: true },
       { hex: '#1C2938', percentage: 26, name: 'Fiyort Derin Mavisi', isDominant: false },
@@ -672,7 +672,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The pinnacle of Klimt’s Golden Phase. Two lovers enveloped in shimmering gold leaf and intricate geometric ornament on a floral precipice.',
     technicalDetailsTr: 'Altın varak levhaların yağlıboya ile harmanlanması, erkek figüründe dik açılı motifler, kadın figüründe yumuşak dairesel formlar.',
     technicalDetailsEn: 'Sensual juxtaposition of gold leaf foil with delicate figurative naturalism.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg/800px-The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg',
+    imageUrl: '/artworks/masterpiece-2005.jpg',
     colorPalette: [
       { hex: '#D4AF37', percentage: 46, name: 'Viyana Altın Varak Işıltısı', isDominant: true },
       { hex: '#4B3621', percentage: 22, name: 'Koyu Bronz & Kontur', isDominant: false },
@@ -714,7 +714,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The towering crest of a rogue wave frames Mount Fuji in the background as tiny boatmen navigate the turbulent ocean.',
     technicalDetailsTr: 'Avrupa’dan ithal edilen sentetik Prusya mavisi (Berlin mavisi) pigmentinin Japon tahta baskı tekniğiyle devrimci kullanımı.',
     technicalDetailsEn: 'Revolutionary use of imported Prussian blue pigment on multilayered cherrywood blocks.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Great_Wave_off_Kanagawa2.jpg/800px-Great_Wave_off_Kanagawa2.jpg',
+    imageUrl: '/artworks/masterpiece-2006.jpg',
     colorPalette: [
       { hex: '#1B3B6F', percentage: 44, name: 'Prusya Mavisi (Berlin Blue)', isDominant: true },
       { hex: '#EBE3D5', percentage: 26, name: 'Dalga Köpüğü & Pirinç Kağıdı', isDominant: false },
@@ -756,7 +756,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'Depicting the goddess of love arriving ashore on a giant scallop shell propelled by wind gods Zephyr and Aura.',
     technicalDetailsTr: 'Erken Rönesans tempera tekniği; altın yaldızlı saç telleri, akıcı dalgalı konturlar ve deniz üzerindeki zarif v-şeklindeki dalga desenleri.',
     technicalDetailsEn: 'Delicate linear rhythm, poetic contours, and powdered gold dust highlights.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg/800px-Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg',
+    imageUrl: '/artworks/masterpiece-2007.jpg',
     colorPalette: [
       { hex: '#7BA49E', percentage: 36, name: 'Akdeniz Köpük Yeşili', isDominant: true },
       { hex: '#EED9C4', percentage: 28, name: 'Alabaster Ten & İnci', isDominant: false },
@@ -798,7 +798,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The quintessential icon of the Romantic sublime. A lone wanderer stands atop a rocky precipice gazing out across a vast sea of mountain fog.',
     technicalDetailsTr: 'Arkadan görünen figür tekniği (Rückenfigur); sisin hafif şeffaf tabakaları ile kaya kütlesinin sert koyu silueti arasındaki mükemmel atmosferik derinlik.',
     technicalDetailsEn: 'Mastery of aerial perspective and spiritual contemplation through atmospheric fog layers.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg/800px-Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg',
+    imageUrl: '/artworks/masterpiece-2008.jpg',
     colorPalette: [
       { hex: '#87929E', percentage: 40, name: 'Sis Denizi Grisi & Mavi', isDominant: true },
       { hex: '#26292B', percentage: 28, name: 'Sarp Kaya Silueti & Kaban', isDominant: false },
@@ -840,7 +840,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The definitive romantic revolutionary monument. The personification of Liberty holds the tricolor flag aloft, leading citizens forward over the barricades.',
     technicalDetailsTr: 'Piramidal kompozisyon, barut dumanının arasından süzülen altın rengi ışık, Fransız bayrağının kırmızı-mavi renklerinin tuvalin bütününe ritmik dağılımı.',
     technicalDetailsEn: 'Dynamic pyramidal composition with smoke and sweeping diagonal momentum.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Eug%C3%A8ne_Delacroix_-_La_libert%C3%A9_guidant_le_peuple.jpg/800px-Eug%C3%A8ne_Delacroix_-_La_libert%C3%A9_guidant_le_peuple.jpg',
+    imageUrl: '/artworks/masterpiece-2009.jpg',
     colorPalette: [
       { hex: '#8B1E24', percentage: 35, name: 'Bayrak & Devrim Kırmızısı', isDominant: true },
       { hex: '#243A5E', percentage: 25, name: 'Tricolore Laciverti', isDominant: false },
@@ -882,7 +882,7 @@ export const curatedWorldFamousArtworks: Artwork[] = [
     storyEn: 'The iconic moment of divine touch on the Sistine Chapel ceiling, where God breathes life and consciousness into Adam across a hair-thin gap.',
     technicalDetailsTr: 'Kusursuz anatomi bilgisi, fresk sıvası kurumadan hızla uygulanan canlı pigmentler ve Tanrı’nın arkasındaki insan beyni kesitini andıran manto formu.',
     technicalDetailsEn: 'Heroic anatomical mastery on fresh plaster, evoking the physiological shape of the human brain in God’s cloak.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg/800px-Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg',
+    imageUrl: '/artworks/masterpiece-2010.jpg',
     colorPalette: [
       { hex: '#B86F58', percentage: 36, name: 'Tanrısal Manto Kızılı', isDominant: true },
       { hex: '#DBC5A6', percentage: 30, name: 'İlahi Işık & Âdem Teni', isDominant: false },

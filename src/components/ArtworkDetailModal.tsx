@@ -394,6 +394,12 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     src={artwork.imageUrl}
                     alt={artwork.title}
                     referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('museum-1.jpg')) {
+                        target.src = '/artworks/museum-1.jpg';
+                      }
+                    }}
                     className={`w-full h-full transition-all duration-300 ${isZoomed ? 'object-contain max-h-[90vh]' : 'object-cover'
                       }`}
                   />

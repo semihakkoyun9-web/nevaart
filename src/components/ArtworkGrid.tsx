@@ -269,6 +269,12 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
                     src={art.imageUrl}
                     alt={art.title}
                     referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('museum-1.jpg')) {
+                        target.src = '/artworks/museum-1.jpg';
+                      }
+                    }}
                     className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-700 ease-out"
                     loading="lazy"
                   />
