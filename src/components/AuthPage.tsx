@@ -11,7 +11,8 @@ import {
   loginWithFirebaseEmail,
   registerWithFirebaseEmail,
   sendFirebasePasswordReset,
-  NEVAART_FIREBASE_CONFIG,
+  isFirebaseConfigured,
+  getFirebaseConfig,
 } from '../lib/firebase';
 import {
   ArrowLeft,
@@ -597,62 +598,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
             </div>
 
-            {/* Founder/Curator Google OAuth Management */}
+            {/* Founder/Curator Firebase Auth Management */}
             {(isCurator || isFounderAccount) && (
-              <div className="bg-white border border-[#E8E2D9] rounded-2xl p-5 space-y-3">
+              <div className="bg-white border border-[#E8E2D9] rounded-2xl p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <GoogleIcon />
                     <span className="text-xs font-semibold text-stone-900">
-                      Google OAuth 2.0 Bağlantı Durumu
+                      Firebase Authentication Bağlantı Durumu
                     </span>
                   </div>
                   <span
                     className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold ${
-                      googleClientId
+                      isFirebaseConfigured()
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : 'bg-amber-50 text-amber-800 border border-amber-200'
                     }`}
                   >
-                    {googleClientSource === 'env'
-                      ? 'Aktif (Vercel / .env)'
-                      : googleClientSource === 'local'
-                        ? 'Aktif (Tarayıcı)'
-                        : 'Client ID Bekleniyor'}
+                    {isFirebaseConfigured() ? 'Aktif' : 'VITE_FIREBASE_API_KEY Bekleniyor'}
                   </span>
                 </div>
-
-                {googleClientSource === 'local' && (
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-stone-500 bg-stone-50 px-3 py-2 rounded-xl border border-stone-200">
-                    <span className="truncate">{googleClientId}</span>
-                    <button
-                      type="button"
-                      onClick={handleClearGoogleClientId}
-                      className="text-red-600 hover:text-red-800 inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Kaldır
-                    </button>
-                  </div>
-                )}
-
-                {!googleClientId && (
-                  <form onSubmit={handleSaveGoogleClientId} className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={clientIdDraft}
-                      onChange={(e) => setClientIdDraft(e.target.value)}
-                      placeholder="123456789-xxxx.apps.googleusercontent.com"
-                      className="flex-1 px-3.5 py-2 text-xs font-mono bg-[#FAF8F5] border border-stone-200 rounded-xl outline-none focus:border-black"
-                    />
-                    <button
-                      type="submit"
-                      className="px-4 py-2 bg-[#111113] hover:bg-stone-800 text-white text-xs font-semibold rounded-xl cursor-pointer transition-colors shrink-0"
-                    >
-                      Etkinleştir
-                    </button>
-                  </form>
-                )}
+                <div className="text-[11px] font-mono text-stone-500 bg-stone-50 px-3 py-2 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-2">
+                  <span>Proje: {getFirebaseConfig().projectId}</span>
+                  <span>{getFirebaseConfig().authDomain}</span>
+                </div>
               </div>
             )}
 

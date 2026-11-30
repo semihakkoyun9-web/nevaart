@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Artwork, ArtworkCategory } from '../types';
 import { COLOR_FAMILIES, computeArtworkColorDensity } from '../utils/colorSearch';
-import { ArrowLeft, Palette, Search, Heart, ArrowUpRight, SlidersHorizontal, Landmark, Calendar } from 'lucide-react';
+import { artworkMatchesQuery, scoreArtwork } from '../utils/artworkSearch';
+import { ArrowLeft, Palette, Search, Heart, ArrowUpRight, SlidersHorizontal, Landmark, Calendar, X } from 'lucide-react';
 
 interface CategoriesPageProps {
   artworks: Artwork[];
@@ -13,6 +14,7 @@ interface CategoriesPageProps {
   onBack: () => void;
   onLoadMoreFromMuseum?: (searchTerm?: string) => void;
   isLoadingMoreMuseum?: boolean;
+  initialSearchQuery?: string;
 }
 
 export const CategoriesPage: React.FC<CategoriesPageProps> = ({
@@ -25,6 +27,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
   onBack,
   onLoadMoreFromMuseum,
   isLoadingMoreMuseum = false,
+  initialSearchQuery = '',
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedColor, setSelectedColor] = useState<string>('all');
@@ -32,9 +35,15 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
   const [selectedCentury, setSelectedCentury] = useState<string>('all');
   const [selectedMuseum, setSelectedMuseum] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'color' | 'year_asc' | 'year_desc' | 'title'>('color');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>(initialSearchQuery);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 24;
+
+  React.useEffect(() => {
+    if (initialSearchQuery !== undefined) {
+      setSearchQuery(initialSearchQuery);
+    }
+  }, [initialSearchQuery]);
 
   React.useEffect(() => {
     setCurrentPage(1);
@@ -51,11 +60,12 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
   }, [artworks]);
 
   const rankedArtworks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     const list = artworks
       .map((art) => ({
         art,
         colorDensity: computeArtworkColorDensity(art, selectedColor, customHex),
+        relevance: q ? scoreArtwork(art, q) : 0,
       }))
       .filter(({ art, colorDensity }) => {
         if (selectedCategory === 'favorites' && !likedIds.includes(art.id)) return false;
@@ -71,14 +81,16 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
         if (selectedMuseum === 'met' && art.exhibitionLocation.city !== 'New York') return false;
         if (selectedMuseum === 'cma' && art.exhibitionLocation.city !== 'Cleveland') return false;
 
-        if (q) {
-          const blob = `${art.title} ${art.artist} ${art.accessionNumber} ${art.mediumTr} ${art.year}`.toLowerCase();
-          if (!blob.includes(q)) return false;
+        if (q && !artworkMatchesQuery(art, q)) {
+          return false;
         }
         return true;
       });
 
     list.sort((a, b) => {
+      if (q && b.relevance !== a.relevance) {
+        return b.relevance - a.relevance;
+      }
       if (selectedColor !== 'all' && sortBy === 'color') {
         return b.colorDensity - a.colorDensity;
       }
@@ -181,8 +193,39 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
         })}
       </div>
 
-      {/* Interactive Color Spectrum & Density Bar */}
+      {/* Interactive Color Spectrum & Prominent Global Search Bar */}
       <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 mb-8 shadow-xs space-y-5">
+        {/* Prominent Full-Width Global Search */}
+        <div className="relative">
+          <Search className="w-5 h-5 text-[#111113] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              currentLang === 'tr'
+                ? `Tüm ${artworks.length} eserde ara: eser adı, sanatçı, teknik, envanter no, yıl veya hikaye...`
+                : `Search all ${artworks.length} artworks: title, artist, medium, accession no, year...`
+            }
+            className="w-full pl-12 pr-28 py-3.5 bg-[#FAF8F5] focus:bg-white border-2 border-[#111113] focus:border-[#C59B5F] rounded-2xl text-sm font-medium text-stone-900 placeholder:text-stone-500 outline-none transition-all shadow-sm"
+          />
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-full bg-[#111113] text-[#E3C289] text-[11px] font-mono font-bold">
+              {rankedArtworks.length} / {artworks.length}
+            </span>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={currentLang === 'tr' ? 'Aramayı temizle' : 'Clear search'}
+                className="p-1.5 text-stone-500 hover:text-black rounded-full hover:bg-stone-200/70 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Palette className="w-4 h-4 text-amber-800" />
@@ -241,8 +284,8 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
           })}
         </div>
 
-        {/* Secondary Detailed Filters Row: Century, Museum, Sort, Search */}
-        <div className="pt-4 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Secondary Detailed Filters Row: Century, Museum, Sort */}
+        <div className="pt-4 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
             <Calendar className="w-3.5 h-3.5 text-stone-500 shrink-0" />
             <select
@@ -283,17 +326,6 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
               <option value="year_desc">{currentLang === 'tr' ? 'Kronolojik (Yeniden Eskiye)' : 'Year (Newest First)'}</option>
               <option value="title">{currentLang === 'tr' ? 'Alfabetik (A–Z)' : 'Alphabetical (A–Z)'}</option>
             </select>
-          </div>
-
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={currentLang === 'tr' ? 'Eser, sanatçı, teknik...' : 'Artwork, artist, medium...'}
-              className="w-full pl-8 pr-3 py-2 bg-stone-50 border border-stone-200 focus:border-black rounded-xl text-xs outline-none"
-            />
           </div>
         </div>
       </div>

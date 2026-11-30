@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { translations } from '../data/i18n';
 import { NevaArtLogo } from './NevaArtLogo';
-import { Mail, CheckCircle2, Landmark, Download } from 'lucide-react';
+import { Mail, CheckCircle2, Landmark, Download, MessageCircle, FileText, ExternalLink, Layers } from 'lucide-react';
 
 interface FooterProps {
   currentLang: 'tr' | 'en';
@@ -9,6 +9,8 @@ interface FooterProps {
   onOpenMap: () => void;
   onOpenUpload?: () => void;
   onOpenPhpCode?: () => void;
+  onOpenWhatsApp?: () => void;
+  onOpenPdfTool?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -17,6 +19,8 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenMap,
   onOpenUpload,
   onOpenPhpCode,
+  onOpenWhatsApp,
+  onOpenPdfTool,
 }) => {
   const t = translations[currentLang];
   const [emailInput, setEmailInput] = useState('');
@@ -41,7 +45,7 @@ export const Footer: React.FC<FooterProps> = ({
           Tarih: new Date().toLocaleString('tr-TR'),
         }),
       });
-    } catch {}
+    } catch { }
     setSubscribed(true);
     setEmailInput('');
     setTimeout(() => setSubscribed(false), 4000);
@@ -193,6 +197,16 @@ export const Footer: React.FC<FooterProps> = ({
                 </a>
               </p>
               <p className="font-mono text-stone-300">+90 (212) 284 90 26</p>
+              {onOpenWhatsApp && (
+                <button
+                  type="button"
+                  onClick={onOpenWhatsApp}
+                  className="mt-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold rounded-full inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{currentLang === 'tr' ? 'WhatsApp Mesaj Paneli' : 'WhatsApp Message Panel'}</span>
+                </button>
+              )}
               <p className="text-[11px] text-stone-500 leading-relaxed pt-1">
                 {currentLang === 'tr'
                   ? 'Beğendiğiniz eserlerin orijinali veya sergileme hakları için eser detayındaki iletişim butonunu kullanabilirsiniz.'
@@ -201,6 +215,55 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
+        </div>
+
+        {/* Araçlar (PDF -> Metin) & Hazır Şablon / Altyapı Kaynağı Şeridi */}
+        <div className="py-7 border-b border-stone-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* PDF'den Metne Dönüştürücü Butonu */}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenPdfTool}
+              className="px-5 py-2.5 bg-[#E3C289] hover:bg-[#f0d6a7] text-[#111113] text-xs font-bold rounded-full inline-flex items-center gap-2 shadow-md cursor-pointer transition-colors"
+            >
+              <FileText className="w-4 h-4" />
+              <span>{currentLang === 'tr' ? "PDF'den Metne Çevir (PDF → TXT)" : 'PDF to Text Converter (PDF → TXT)'}</span>
+            </button>
+            <span className="text-[11px] text-stone-400">
+              {currentLang === 'tr'
+                ? 'Yüklediğiniz PDF belgelerini tarayıcınızda anında metne dönüştürün.'
+                : 'Convert any uploaded PDF into clean text directly in your browser.'}
+            </span>
+          </div>
+
+          {/* Kullanılan Hazır Şablon ve Resmi Sitesi */}
+          <div className="flex flex-wrap items-center gap-2.5 bg-stone-900/90 border border-stone-800 rounded-2xl px-4 py-2.5 text-[11px]">
+            <div className="flex items-center gap-2 text-stone-300">
+              <Layers className="w-3.5 h-3.5 text-[#E3C289] shrink-0" />
+              <span>
+                {currentLang === 'tr' ? 'Şablon & Altyapı:' : 'Template & Stack:'}{' '}
+                <strong className="text-white">Tailwind CSS v4 &amp; Vite React Editorial</strong>
+              </span>
+            </div>
+            <a
+              href="https://tailwindcss.com"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-[#E3C289] border border-stone-700 rounded-full inline-flex items-center gap-1 font-medium transition-colors"
+            >
+              <span>{currentLang === 'tr' ? 'Tailwind CSS Sitesi' : 'Tailwind CSS Site'}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <a
+              href="https://vite.dev"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 rounded-full inline-flex items-center gap-1 font-medium transition-colors"
+            >
+              <span>{currentLang === 'tr' ? 'Vite Resmi Sitesi' : 'Vite Official Site'}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
         </div>
 
         {/* Bottom Bar: Clean Gallery Copyright & Cultural Statement */}

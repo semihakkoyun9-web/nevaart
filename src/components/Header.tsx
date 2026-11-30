@@ -10,6 +10,7 @@ import {
   Compass,
   LayoutGrid,
   Quote,
+  Search,
 } from 'lucide-react';
 
 export type ActivePage = 'home' | 'collection' | 'quotes' | 'favorites' | 'admin' | 'auth';
@@ -23,6 +24,7 @@ interface HeaderProps {
   onOpenUpload: () => void;
   onOpenAuth: () => void;
   onOpenMap: () => void;
+  onOpenSearch: () => void;
   favoritesCount?: number;
   pendingCount?: number;
 }
@@ -36,6 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenUpload,
   onOpenAuth,
   onOpenMap,
+  onOpenSearch,
   favoritesCount = 0,
   pendingCount = 0,
 }) => {
@@ -150,8 +153,23 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </nav>
 
-            {/* Right: Heart · Single Lang Toggle · Circular "+" · Role-Ring Profile */}
+            {/* Right: Search · Heart · Single Lang Toggle · Circular "+" · Role-Ring Profile */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Prominent Global Search Trigger */}
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                aria-label={currentLang === 'tr' ? 'Tüm Eserlerde Ara' : 'Search All Artworks'}
+                title={currentLang === 'tr' ? 'Tüm Eserlerde Ara (Ctrl+K)' : 'Search All Artworks (Ctrl+K)'}
+                className="h-9 px-2.5 sm:px-3.5 rounded-full bg-[#111113] hover:bg-stone-800 text-white border border-[#C59B5F]/60 hover:border-[#C59B5F] flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase transition-all duration-200 cursor-pointer shadow-xs shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 text-[#E3C289]" />
+                <span className="hidden sm:inline">{currentLang === 'tr' ? 'Ara' : 'Search'}</span>
+                <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono bg-white/10 text-stone-300 rounded">
+                  ⌘K
+                </kbd>
+              </button>
+
               {/* Favorites Heart Trigger */}
               <button
                 onClick={() => onNavigate('favorites')}

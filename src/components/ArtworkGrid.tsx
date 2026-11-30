@@ -2,7 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { Artwork, ArtworkCategory } from '../types';
 import { translations } from '../data/i18n';
 import { COLOR_FAMILIES as SHARED_COLOR_FAMILIES, computeArtworkColorDensity } from '../utils/colorSearch';
-import { Search, Heart, ArrowUpRight, Palette, Award, BookOpen } from 'lucide-react';
+import { artworkMatchesQuery, scoreArtwork } from '../utils/artworkSearch';
+import { Search, Heart, ArrowUpRight, Palette, Award, X } from 'lucide-react';
 
 interface ArtworkGridProps {
   artworks: Artwork[];
@@ -16,6 +17,7 @@ interface ArtworkGridProps {
   onLoadMoreFromMuseum?: (searchTerm?: string) => void;
   isLoadingMoreMuseum?: boolean;
   hideHeader?: boolean;
+  maxInitialItems?: number;
 }
 
 export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
@@ -30,6 +32,7 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
   onLoadMoreFromMuseum,
   isLoadingMoreMuseum = false,
   hideHeader = false,
+  maxInitialItems,
 }) => {
   const t = translations[currentLang];
   const [selectedCategory, setSelectedCategory] = useState<string>(showOnlyFavorites ? 'favorites' : 'all');
@@ -57,11 +60,12 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
   }));
 
   const filteredArtworks = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const q = searchQuery.trim();
     const matched = artworks
       .map((art) => ({
         art,
         density: computeArtworkColorDensity(art, selectedColorFamily),
+        relevance: q ? scoreArtwork(art, q) : 0,
       }))
       .filter(({ art, density }) => {
         let matchesCategory = false;
@@ -74,24 +78,25 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
         }
 
         const matchesColor = selectedColorFamily === 'all' || density >= 8;
-
-        const matchesSearch =
-          !q ||
-          art.title.toLowerCase().includes(q) ||
-          art.artist.toLowerCase().includes(q) ||
-          art.accessionNumber.toLowerCase().includes(q) ||
-          art.mediumTr.toLowerCase().includes(q) ||
-          art.mediumEn.toLowerCase().includes(q) ||
-          art.tags.some((tag) => tag.toLowerCase().includes(q));
+        const matchesSearch = !q || artworkMatchesQuery(art, q);
 
         return matchesCategory && matchesColor && matchesSearch;
       });
 
-    if (selectedColorFamily !== 'all') {
+    if (q) {
+      matched.sort((a, b) => b.relevance - a.relevance);
+    } else if (selectedColorFamily !== 'all') {
       matched.sort((a, b) => b.density - a.density);
     }
     return matched.map((m) => m.art);
   }, [artworks, selectedCategory, selectedColorFamily, searchQuery, likedIds]);
+
+  const isUnfiltered =
+    !searchQuery.trim() && selectedCategory === 'all' && selectedColorFamily === 'all';
+  const displayedArtworks =
+    maxInitialItems && isUnfiltered
+      ? filteredArtworks.slice(0, maxInitialItems)
+      : filteredArtworks;
 
   return (
     <section id="katalog" className={hideHeader ? '' : 'py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto'}>
@@ -162,24 +167,37 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
             ))}
           </div>
 
-          {/* Live Search Input */}
-          <div className="relative w-full lg:w-auto lg:min-w-[280px]">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {/* Prominent Live Global Search Input */}
+          <div className="relative w-full lg:w-auto lg:min-w-[340px]">
+            <Search className="w-4 h-4 text-[#111113] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={currentLang === 'tr' ? 'Sanatçı, eser veya teknik ara...' : 'Search artist, artwork or medium...'}
-              className="w-full pl-9 pr-4 py-2 bg-white border border-stone-200 focus:border-black rounded-full text-xs text-stone-900 placeholder:text-stone-400 outline-none transition-colors shadow-xs"
+              placeholder={
+                currentLang === 'tr'
+                  ? `Tüm ${artworks.length} eserde ara (sanatçı, eser, teknik)...`
+                  : `Search all ${artworks.length} works (artist, title, medium)...`
+              }
+              className="w-full pl-11 pr-24 py-2.5 bg-[#FAF8F5] focus:bg-white border-2 border-[#111113] focus:border-[#C59B5F] rounded-full text-xs font-medium text-stone-900 placeholder:text-stone-500 outline-none transition-all shadow-sm"
             />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-black cursor-pointer"
-              >
-                ✕
-              </button>
-            )}
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+              {!isUnfiltered && (
+                <span className="px-2 py-0.5 rounded-full bg-[#111113] text-[#E3C289] text-[10px] font-mono font-bold">
+                  {filteredArtworks.length}
+                </span>
+              )}
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={currentLang === 'tr' ? 'Aramayı temizle' : 'Clear search'}
+                  className="p-1 text-stone-500 hover:text-black rounded-full hover:bg-stone-200/70 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -235,7 +253,7 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredArtworks.map((art) => {
+          {displayedArtworks.map((art) => {
             return (
               <article
                 key={art.id}
@@ -354,10 +372,10 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
               {isLoadingMoreMuseum
                 ? (currentLang === 'tr' ? 'Müze Arşivinden Çekiliyor...' : 'Fetching from Museum Archive...')
                 : (currentLang === 'tr'
-                    ? (searchQuery.trim()
-                        ? `🏛️ "${searchQuery}" İçin Müze API'sinden Gerçek Eser Çek`
-                        : '🏛️ Canlı Müze API\'sinden +20 Gerçek Eser Daha Çek')
-                    : '🏛️ Load +20 More Real Artworks from Museum API')}
+                  ? (searchQuery.trim()
+                    ? `🏛️ "${searchQuery}" İçin Müze API'sinden Gerçek Eser Çek`
+                    : '🏛️ Canlı Müze API\'sinden +20 Gerçek Eser Daha Çek')
+                  : '🏛️ Load +20 More Real Artworks from Museum API')}
             </span>
           </button>
           <p className="text-[11px] text-stone-400 font-mono">

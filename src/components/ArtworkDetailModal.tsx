@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Artwork, CuratorReview, User, ColorSwatch, ColorAnalysisResult, PrintOption } from '../types';
 import { translations } from '../data/i18n';
 import { extractColorsFromImage } from '../utils/colorExtractor';
+import { WhatsAppModal } from './WhatsAppModal';
 import {
   X,
   Share2,
@@ -63,6 +64,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
   );
   const [selectedFrame, setSelectedFrame] = useState<'none' | 'oak' | 'black'>('oak');
   const [orderModalOpen, setOrderModalOpen] = useState(false);
+  const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [inquiryType, setInquiryType] = useState('acquisition');
@@ -254,7 +256,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
       const saved = localStorage.getItem('nevaart_inquiries_v1');
       const list = saved ? JSON.parse(saved) : [];
       localStorage.setItem('nevaart_inquiries_v1', JSON.stringify([newInquiry, ...list]));
-    } catch {}
+    } catch { }
 
     try {
       const res = await fetch(`https://formsubmit.co/ajax/${RECIPIENT_EMAIL}`, {
@@ -348,11 +350,12 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
               <span className="sm:hidden">{currentLang === 'tr' ? 'Müze' : 'Museum'}</span>
             </a>
             <button
-              onClick={handleShareWhatsapp}
-              className="p-2 text-[#25D366] hover:bg-[#25D366]/10 rounded transition-colors cursor-pointer"
-              title="WhatsApp ile Paylaş"
+              type="button"
+              onClick={() => setWhatsappModalOpen(true)}
+              className="p-2 text-emerald-600 hover:bg-emerald-50 rounded transition-colors cursor-pointer"
+              title={currentLang === 'tr' ? 'WhatsApp Mesaj Paneli' : 'WhatsApp Message Panel'}
             >
-              <Share2 className="w-4 h-4" />
+              <MessageCircle className="w-4 h-4" />
             </button>
             <button
               onClick={handleDownloadPdf}
@@ -672,10 +675,20 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                       </a>
                       <span className="text-stone-300">·</span>
                       <button
+                        type="button"
                         onClick={() => setOrderModalOpen(true)}
                         className="hover:text-black hover:underline transition-colors cursor-pointer"
                       >
                         {currentLang === 'tr' ? 'Künyeyi E-Posta Gönder' : 'Email Provenance'}
+                      </button>
+                      <span className="text-stone-300">·</span>
+                      <button
+                        type="button"
+                        onClick={() => setWhatsappModalOpen(true)}
+                        className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline transition-colors cursor-pointer"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        <span>{currentLang === 'tr' ? 'WhatsApp ile Mesaj Gönder' : 'Message via WhatsApp'}</span>
                       </button>
                     </div>
                   </div>
@@ -990,6 +1003,15 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {whatsappModalOpen && (
+        <WhatsAppModal
+          artwork={artwork}
+          currentUser={currentUser}
+          currentLang={currentLang}
+          onClose={() => setWhatsappModalOpen(false)}
+        />
       )}
 
     </div>

@@ -23,6 +23,10 @@ import { UploadModal } from './components/UploadModal';
 import { ExhibitionMapModal } from './components/ExhibitionMapModal';
 import { AuthPage } from './components/AuthPage';
 import { Footer } from './components/Footer';
+import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
+import { WhatsAppModal } from './components/WhatsAppModal';
+import { PdfToTextModal } from './components/PdfToTextModal';
+import { RimAIBot } from './components/RimAIBot';
 import { subscribeToFirebaseAuthState, logoutFirebase } from './lib/firebase';
 import { ArtQuotesPage } from './components/ArtQuotesPage';
 import { CategoriesPage } from './components/CategoriesPage';
@@ -161,7 +165,22 @@ export default function App() {
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [collectionSearchQuery, setCollectionSearchQuery] = useState('');
+  const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
+  const [isPdfToolOpen, setIsPdfToolOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const [likedIds, setLikedIds] = useState<number[]>(() => {
     try {
@@ -654,6 +673,7 @@ export default function App() {
         onOpenUpload={handleRequestUpload}
         onOpenAuth={() => navigateTo('auth')}
         onOpenMap={() => setIsMapOpen(true)}
+        onOpenSearch={() => setIsSearchOpen(true)}
         favoritesCount={likedIds.length + likedQuoteIds.length}
         pendingCount={pendingSubmissions.length}
       />
@@ -677,6 +697,7 @@ export default function App() {
             onBack={() => navigateTo('home')}
             onLoadMoreFromMuseum={handleLoadMoreFromMuseum}
             isLoadingMoreMuseum={isLoadingMoreMuseum}
+            initialSearchQuery={collectionSearchQuery}
           />
         ) : activePage === 'favorites' ? (
           <FavoritesPage
@@ -767,7 +788,8 @@ export default function App() {
               </div>
 
               <ArtworkGrid
-                artworks={artworks.slice(0, 6)}
+                artworks={artworks}
+                maxInitialItems={6}
                 categories={categories}
                 currentLang={currentLang}
                 onSelectArtwork={handleSelectArtwork}
@@ -807,6 +829,8 @@ export default function App() {
         }}
         onOpenMap={() => setIsMapOpen(true)}
         onOpenUpload={handleRequestUpload}
+        onOpenWhatsApp={() => setIsWhatsAppOpen(true)}
+        onOpenPdfTool={() => setIsPdfToolOpen(true)}
       />
 
       {selectedArtwork && (
@@ -831,6 +855,40 @@ export default function App() {
           onArtworkUploaded={handleArtworkUploaded}
         />
       )}
+
+      {isSearchOpen && (
+        <GlobalSearchOverlay
+          artworks={artworks}
+          currentLang={currentLang}
+          onClose={() => setIsSearchOpen(false)}
+          onSelectArtwork={(art) => {
+            handleSelectArtwork(art);
+            setIsSearchOpen(false);
+          }}
+          onShowAllResults={(q) => {
+            setCollectionSearchQuery(q);
+            navigateTo('collection');
+            setIsSearchOpen(false);
+          }}
+        />
+      )}
+
+      {isWhatsAppOpen && (
+        <WhatsAppModal
+          currentUser={currentUser}
+          currentLang={currentLang}
+          onClose={() => setIsWhatsAppOpen(false)}
+        />
+      )}
+
+      {isPdfToolOpen && (
+        <PdfToTextModal
+          currentLang={currentLang}
+          onClose={() => setIsPdfToolOpen(false)}
+        />
+      )}
+
+      <RimAIBot currentLang={currentLang} artworksCount={artworks.length} />
 
       {isMapOpen && (
         <ExhibitionMapModal
