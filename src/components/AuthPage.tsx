@@ -1,16 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User } from '../types';
 import { NevaArtLogo } from './NevaArtLogo';
 import {
   evaluatePasswordStrength,
   getLoginLockoutRemainingSeconds,
-  readValidSecureSession,
 } from '../utils/authSecurity';
 import {
-  loginWithFirebaseGoogle,
-  loginWithFirebaseEmail,
-  registerWithFirebaseEmail,
-  sendFirebasePasswordReset,
+  getCurrentFirebaseProvider,
   isFirebaseConfigured,
   getFirebaseConfig,
 } from '../lib/firebase';
@@ -54,15 +50,12 @@ interface AuthPageProps {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; message: string }>;
-  onGoogleLogin: (name: string, email: string) => { ok: boolean; message: string };
+  onGoogleLogin: () => Promise<{ ok: boolean; message: string }>;
   onChangePassword?: (
     currentPassword: string,
     newPassword: string
   ) => Promise<{ ok: boolean; message: string }>;
-  onResetPassword?: (
-    email: string,
-    newPassword: string
-  ) => Promise<{ ok: boolean; message: string }>;
+  onResetPassword?: (email: string) => Promise<{ ok: boolean; message: string }>;
   onLogout: () => void;
   onRestoreCuratorRole?: () => void;
   onOpenAdminPanel?: () => void;
@@ -112,8 +105,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   // Reset password state
   const [resetEmail, setResetEmail] = useState('');
-  const [resetNewPass, setResetNewPass] = useState('');
-  const [resetConfirmPass, setResetConfirmPass] = useState('');
 
   // Profile password change state
   const [showPasswordForm, setShowPasswordForm] = useState(false);
@@ -127,7 +118,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const activeSession = readValidSecureSession();
+  const activeProvider = getCurrentFirebaseProvider();
 
   // Brute-force lockout countdown
   useEffect(() => {
@@ -139,22 +130,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }, [lockoutSec]);
 
   const strength = evaluatePasswordStrength(registerPassword);
-  const resetStrength = evaluatePasswordStrength(resetNewPass);
 
   const handleGoogleClick = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsGoogleSubmitting(true);
-    const res = await loginWithFirebaseGoogle();
+    const res = await onGoogleLogin();
     setIsGoogleSubmitting(false);
     if (!res.ok) {
       setErrorMsg(res.message);
       return;
     }
-    if (res.user) {
-      onGoogleLogin(res.user.name, res.user.email);
-      setSuccessMsg(res.message);
-    }
+    setSuccessMsg(res.message);
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -163,20 +150,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setSuccessMsg(null);
     setIsSubmitting(true);
 
-    // 1. Önce Firebase Authentication ile oturum açmayı dene
-    const fbRes = await loginWithFirebaseEmail(email.trim(), password);
-    if (fbRes.ok && fbRes.user) {
-      setIsSubmitting(false);
-      onGoogleLogin(fbRes.user.name, fbRes.user.email);
-      setSuccessMsg(fbRes.message);
-      return;
-    }
-
-    // 2. Firebase henüz oluşturulmamış yerel hesaplar (örn. Semih2026!) için yerel doğrulama
     const res = await onLogin(email.trim(), password, rememberMe);
     setIsSubmitting(false);
     if (!res.ok) {
-      setErrorMsg(fbRes.message || res.message);
+      setErrorMsg(res.message);
       setLockoutSec(getLoginLockoutRemainingSeconds());
       return;
     }
@@ -207,26 +184,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
 
     setIsSubmitting(true);
-
-    // 1. Firebase Authentication'a yeni kullanıcı kaydet
-    const fbRes = await registerWithFirebaseEmail(
-      registerName.trim(),
-      registerEmail.trim(),
-      registerPassword
-    );
-
-    if (fbRes.ok && fbRes.user) {
-      await onRegister(registerName.trim(), registerEmail.trim(), registerPassword);
-      setIsSubmitting(false);
-      setSuccessMsg(fbRes.message);
-      return;
-    }
-
-    // 2. Firebase hatası durumunda yerel kayıt
     const res = await onRegister(registerName.trim(), registerEmail.trim(), registerPassword);
     setIsSubmitting(false);
     if (!res.ok) {
-      setErrorMsg(fbRes.message || res.message);
+      setErrorMsg(res.message);
       return;
     }
     setSuccessMsg(res.message);
@@ -234,47 +195,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!onResetPassword) return;
     setErrorMsg(null);
     setSuccessMsg(null);
-
     setIsSubmitting(true);
-    // Gerçek Firebase şifre sıfırlama e-postası gönder
-    const fbRes = await sendFirebasePasswordReset(resetEmail.trim());
-    if (fbRes.ok) {
-      setIsSubmitting(false);
-      setSuccessMsg(fbRes.message);
-      setTimeout(() => {
-        setActiveTab('login');
-      }, 2500);
+
+    const res = await onResetPassword(resetEmail.trim());
+    setIsSubmitting(false);
+    if (!res.ok) {
+      setErrorMsg(res.message);
       return;
     }
-
-    // Yedek yerel sıfırlama
-    if (resetNewPass !== resetConfirmPass) {
-      setIsSubmitting(false);
-      setErrorMsg(
-        currentLang === 'tr'
-          ? 'Yeni şifreler birbiriyle eşleşmiyor.'
-          : 'New passwords do not match.'
-      );
-      return;
-    }
-
-    if (onResetPassword) {
-      const res = await onResetPassword(resetEmail.trim(), resetNewPass);
-      setIsSubmitting(false);
-      if (!res.ok) {
-        setErrorMsg(fbRes.message || res.message);
-        return;
-      }
-      setSuccessMsg(res.message);
-      setEmail(resetEmail.trim());
-      setResetNewPass('');
-      setResetConfirmPass('');
-      setTimeout(() => {
-        setActiveTab('login');
-      }, 1500);
-    }
+    setSuccessMsg(res.message);
+    setTimeout(() => {
+      setActiveTab('login');
+    }, 2500);
   };
 
   const handlePasswordChangeSubmit = async (e: React.FormEvent) => {
@@ -352,9 +287,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider px-3 py-1 rounded-full bg-white/10 border border-white/15 text-stone-200">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                {activeSession?.provider === 'google_oauth'
-                  ? 'Google OAuth 2.0'
-                  : 'SHA-256 Oturumu'}
+                {activeProvider === 'google'
+                  ? 'Google OAuth (Firebase)'
+                  : 'Firebase E-Posta Oturumu'}
               </span>
             </div>
           </div>
@@ -437,9 +372,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                 </div>
                 <div className="text-sm font-semibold text-stone-900 mt-1">
-                  {activeSession?.provider === 'google_oauth'
-                    ? 'Google OAuth 2.0'
-                    : 'SHA-256 + Kaba Kuvvet Koruması'}
+                  {activeProvider === 'google'
+                    ? 'Google OAuth (Firebase Auth)'
+                    : 'Firebase Auth (Yerel Depolama Yok)'}
                 </div>
               </div>
 
@@ -1094,7 +1029,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </form>
             )}
 
-            {/* RESET PASSWORD FORM */}
+            {/* RESET PASSWORD FORM (Firebase Reset Link) */}
             {activeTab === 'reset' && (
               <form onSubmit={handleResetSubmit} className="space-y-4">
                 <div>
@@ -1109,38 +1044,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     placeholder="eposta@adresiniz.com"
                     className="w-full px-4 py-2.5 text-sm bg-[#FAF8F5] focus:bg-white border border-stone-300 rounded-xl outline-none focus:border-black"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                    {currentLang === 'tr' ? 'Yeni Şifre' : 'New Password'}
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={resetNewPass}
-                    onChange={(e) => setResetNewPass(e.target.value)}
-                    placeholder={
-                      currentLang === 'tr'
-                        ? 'En az 8 karakter, B/k harf ve rakam'
-                        : '8+ chars, upper, lower, number'
-                    }
-                    className="w-full px-4 py-2.5 text-sm bg-[#FAF8F5] focus:bg-white border border-stone-300 rounded-xl outline-none focus:border-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                    {currentLang === 'tr' ? 'Yeni Şifre Tekrar' : 'Confirm New Password'}
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={resetConfirmPass}
-                    onChange={(e) => setResetConfirmPass(e.target.value)}
-                    placeholder={currentLang === 'tr' ? 'Yeni şifrenizi tekrar girin' : 'Re-enter new password'}
-                    className="w-full px-4 py-2.5 text-sm bg-[#FAF8F5] focus:bg-white border border-stone-300 rounded-xl outline-none focus:border-black"
-                  />
+                  <p className="text-[11px] text-stone-500 mt-2 leading-relaxed">
+                    {currentLang === 'tr'
+                      ? 'Firebase Authentication tarafından e-posta adresinize güvenli şifre sıfırlama bağlantısı gönderilecektir.'
+                      : 'Firebase Authentication will send a secure password reset link to your inbox.'}
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-2.5 pt-1">
@@ -1157,10 +1065,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || !resetStrength.isValid}
+                    disabled={isSubmitting || !resetEmail.trim()}
                     className="flex-1 py-3 bg-[#111113] hover:bg-stone-800 disabled:opacity-50 text-white text-xs font-semibold uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
                   >
-                    {currentLang === 'tr' ? 'Yeni Şifreyi Kaydet' : 'Save New Password'}
+                    {isSubmitting
+                      ? currentLang === 'tr'
+                        ? 'Gönderiliyor...'
+                        : 'Sending...'
+                      : currentLang === 'tr'
+                        ? 'Sıfırlama Bağlantısı Gönder'
+                        : 'Send Reset Link'}
                   </button>
                 </div>
               </form>

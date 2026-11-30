@@ -3,7 +3,7 @@ import { Artwork, User, UserRole } from '../types';
 import { ShieldCheck, CheckCircle2, XCircle, Users, Clock, Sparkles, Lock, Trash2 } from 'lucide-react';
 
 export interface RegisteredAccount extends User {
-  password: string;
+  password?: string;
 }
 
 export interface PendingSubmission {

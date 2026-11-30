@@ -2,14 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { initialArtworks, initialCategories, initialReviews } from './data/mockArtworks';
 import { Artwork, CuratorReview, User, UserRole } from './types';
 import {
-  hashPassword,
+  purgeLegacyLocalAuthStorage,
   evaluatePasswordStrength,
   getLoginLockoutRemainingSeconds,
   recordFailedLoginAttempt,
   clearFailedLoginAttempts,
-  saveSecureSession,
-  readValidSecureSession,
-  clearSecureSession,
 } from './utils/authSecurity';
 import { Header, ActivePage } from './components/Header';
 import { PanoramicGalleryShowcase } from './components/PanoramicGalleryShowcase';
@@ -27,21 +24,22 @@ import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { WhatsAppModal } from './components/WhatsAppModal';
 import { PdfToTextModal } from './components/PdfToTextModal';
 import { RimAIBot } from './components/RimAIBot';
-import { subscribeToFirebaseAuthState, logoutFirebase } from './lib/firebase';
+import {
+  FOUNDER_CURATOR_EMAIL,
+  loginWithFirebaseGoogle,
+  loginWithFirebaseEmail,
+  registerWithFirebaseEmail,
+  sendFirebasePasswordReset,
+  changeFirebasePassword,
+  subscribeToFirebaseAuthState,
+  logoutFirebase,
+  fetchFirestoreUsers,
+  updateFirestoreUserRole,
+} from './lib/firebase';
 import { ArtQuotesPage } from './components/ArtQuotesPage';
 import { CategoriesPage } from './components/CategoriesPage';
 import { FavoritesPage } from './components/FavoritesPage';
 import { CuratorAdminPage, RegisteredAccount, PendingSubmission } from './components/CuratorAdminPage';
-
-const DEFAULT_CURATOR_ACCOUNT: RegisteredAccount = {
-  id: 1,
-  name: 'Semih Akkoyun',
-  email: 'semihakkoyun9@gmail.com',
-  password: 'Semih2026!',
-  role: 'curator',
-  bio: 'NevaArt Kurucu Baş Küratörü.',
-  joinedDate: '2026-01-01',
-};
 
 const GUEST_USER: User = {
   id: 0,
@@ -58,99 +56,49 @@ export default function App() {
   const [categories] = useState(initialCategories);
   const [reviews, setReviews] = useState<CuratorReview[]>(initialReviews);
 
-  // Gerçek Kayıtlı Hesaplar (Parolalar SHA-256 + tuz ile saklanır; yalnızca semihakkoyun9@gmail.com Baş Küratördür)
-  const [accounts, setAccounts] = useState<RegisteredAccount[]>(() => {
-    try {
-      const saved = localStorage.getItem('nevaart_accounts_v3');
-      if (saved) {
-        const parsed: RegisteredAccount[] = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.some((a) => a.email.toLowerCase() === 'semihakkoyun9@gmail.com')) {
-          return parsed;
+  // Yalnızca RAM içi hesap listesi (localStorage'a ASLA hesap/oturum/şifre yazılmaz!)
+  const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  // Başlangıçta eski tarayıcılarda kalan hassas localStorage kimlik anahtarlarını temizle
+  // ve %100 Firebase Authentication oturum dinleyicisini başlat
+  useEffect(() => {
+    purgeLegacyLocalAuthStorage();
+
+    const unsub = subscribeToFirebaseAuthState(async (fbUser) => {
+      if (!fbUser) {
+        setCurrentUser(null);
+        return;
+      }
+
+      setCurrentUser(fbUser);
+      setAccounts((prev) => {
+        const cleanEmail = fbUser.email.toLowerCase();
+        const exists = prev.some((a) => a.email.toLowerCase() === cleanEmail);
+        if (exists) {
+          return prev.map((a) =>
+            a.email.toLowerCase() === cleanEmail ? { ...a, ...fbUser } : a
+          );
         }
-      }
-    } catch {}
-    return [DEFAULT_CURATOR_ACCOUNT];
-  });
+        return [fbUser, ...prev];
+      });
 
-  // Başlangıçta kurucu hesabın parolasını SHA-256 özetine yükselt (düz metin saklama yok)
-  useEffect(() => {
-    const migratePlainPasswords = async () => {
-      let changed = false;
-      const upgraded = await Promise.all(
-        accounts.map(async (acc) => {
-          if (!acc.password.startsWith('sha256$') && !acc.password.startsWith('fnv$') && !acc.password.startsWith('google_oauth_verified_') && !acc.password.startsWith('firebase_auth_')) {
-            changed = true;
-            const hashed = await hashPassword(acc.email, acc.password);
-            return { ...acc, password: hashed };
-          }
-          return acc;
-        })
-      );
-      if (changed) {
-        setAccounts(upgraded);
-        try {
-          localStorage.setItem('nevaart_accounts_v3', JSON.stringify(upgraded));
-        } catch {}
-      }
-    };
-    migratePlainPasswords();
-  }, []);
-
-  // Firebase Auth oturum durumunu dinle ve canlı hesaplarla senkronize et
-  useEffect(() => {
-    const unsub = subscribeToFirebaseAuthState((fbUser) => {
-      if (fbUser) {
-        setAccounts((prev) => {
-          const cleanEmail = fbUser.email.toLowerCase();
-          const exists = prev.find((a) => a.email.toLowerCase() === cleanEmail);
-          if (exists) {
-            const updatedUser: User = {
-              ...exists,
-              name: fbUser.name || exists.name,
-              avatar: fbUser.avatar || exists.avatar,
-            };
-            setCurrentUser(updatedUser);
-            saveSecureSession(cleanEmail, true, 'google_oauth');
-            return prev;
-          }
-          const isFounder = cleanEmail === 'semihakkoyun9@gmail.com';
-          const newAcc: RegisteredAccount = {
-            id: fbUser.id,
-            name: fbUser.name,
-            email: cleanEmail,
-            password: 'firebase_auth_verified_' + Date.now(),
-            role: isFounder ? 'curator' : 'visitor',
-            joinedDate: fbUser.joinedDate || new Date().toISOString().split('T')[0],
-          };
-          const next = [...prev, newAcc];
-          try {
-            localStorage.setItem('nevaart_accounts_v3', JSON.stringify(next));
-          } catch {}
-          setCurrentUser(newAcc);
-          saveSecureSession(cleanEmail, true, 'google_oauth');
-          return next;
-        });
+      if (fbUser.role === 'curator') {
+        const remoteUsers = await fetchFirestoreUsers();
+        if (remoteUsers.length > 0) {
+          setAccounts((prev) => {
+            const byEmail = new Map<string, RegisteredAccount>();
+            for (const u of [...remoteUsers, ...prev, fbUser]) {
+              byEmail.set(u.email.toLowerCase(), u);
+            }
+            return Array.from(byEmail.values());
+          });
+        }
       }
     });
+
     return () => unsub();
   }, []);
-
-  // Süreli ve Doğrulanmış Aktif Oturum (Varsayılan olarak giriş yapılmamış: null)
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    try {
-      const session = readValidSecureSession();
-      if (session?.email) {
-        const savedAccs = localStorage.getItem('nevaart_accounts_v3');
-        const list: RegisteredAccount[] = savedAccs ? JSON.parse(savedAccs) : [DEFAULT_CURATOR_ACCOUNT];
-        const found = list.find((a) => a.email.toLowerCase() === session.email.toLowerCase());
-        if (found) {
-          const { password: _, ...safeUser } = found;
-          return safeUser;
-        }
-      }
-    } catch {}
-    return null;
-  });
 
   // Onay Bekleyen Eserler Kuyruğu (Sadece yetkili küratör onaylarsa yayınlanır!)
   const [pendingSubmissions, setPendingSubmissions] = useState<PendingSubmission[]>(() => {
@@ -217,14 +165,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // --- GÜVENLİ GİRİŞ, KAYIT, ÇIKIŞ, ŞİFRE DEĞİŞTİRME VE RBAC ROL ATAMA ---
-  const saveAccounts = (next: RegisteredAccount[]) => {
-    setAccounts(next);
-    try {
-      localStorage.setItem('nevaart_accounts_v3', JSON.stringify(next));
-    } catch {}
-  };
-
+  // --- %100 FIREBASE AUTHENTICATION (Sıfır localStorage Kimlik Saklama) ---
   const handleLogin = async (
     email: string,
     password: string,
@@ -238,41 +179,33 @@ export default function App() {
       };
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const found = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
-    const hashedInput = await hashPassword(cleanEmail, password);
-    const isPasswordValid = found
-      ? found.password === hashedInput || found.password === password
-      : false;
-
-    if (!found || !isPasswordValid) {
+    const fbRes = await loginWithFirebaseEmail(email.trim(), password, rememberMe);
+    if (!fbRes.ok || !fbRes.user) {
       const { lockedSeconds, remainingTries } = recordFailedLoginAttempt();
       if (lockedSeconds > 0) {
         return {
           ok: false,
-          message: `5 hatalı deneme sınırı aşıldı. Hesap güvenliği için ${lockedSeconds} saniye kilitlendi.`,
+          message: `5 hatalı deneme sınırı aşıldı. Güvenlik için ${lockedSeconds} saniye bekleyin.`,
         };
       }
       return {
         ok: false,
-        message: `E-posta veya şifre hatalı. (Kalan deneme hakkı: ${remainingTries})`,
+        message: `${fbRes.message} (Kalan deneme hakkı: ${remainingTries})`,
       };
     }
 
     clearFailedLoginAttempts();
-    const { password: _, ...safeUser } = found;
-    setCurrentUser(safeUser);
-    saveSecureSession(found.email, rememberMe, 'password');
+    setCurrentUser(fbRes.user);
     showToast(
-      `Hoş geldiniz, ${found.name}! (${
-        found.role === 'curator'
+      `Hoş geldiniz, ${fbRes.user.name}! (${
+        fbRes.user.role === 'curator'
           ? 'Baş Küratör'
-          : found.role === 'member'
-          ? 'Kayıtlı Sanatçı'
-          : 'Ziyaretçi'
+          : fbRes.user.role === 'member'
+            ? 'Kayıtlı Sanatçı'
+            : 'Ziyaretçi'
       })`
     );
-    return { ok: true, message: `Hoş geldiniz, ${found.name}!` };
+    return { ok: true, message: fbRes.message };
   };
 
   const handleRegister = async (
@@ -291,60 +224,28 @@ export default function App() {
         message: 'Şifreniz en az 8 karakter olmalı; büyük harf, küçük harf ve rakam içermelidir.',
       };
     }
-    if (accounts.some((a) => a.email.toLowerCase() === cleanEmail)) {
-      return { ok: false, message: 'Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.' };
+
+    const fbRes = await registerWithFirebaseEmail(name.trim(), cleanEmail, password);
+    if (!fbRes.ok || !fbRes.user) {
+      return { ok: false, message: fbRes.message };
     }
 
-    const hashedPassword = await hashPassword(cleanEmail, password);
-    const newAccount: RegisteredAccount = {
-      id: Date.now(),
-      name: name.trim(),
-      email: cleanEmail,
-      password: hashedPassword,
-      role: 'visitor', // Yeni hesaplar daima Ziyaretçi olarak başlar; yetkiyi yalnızca Küratör atar!
-      joinedDate: new Date().toISOString().split('T')[0],
-    };
-    const next = [...accounts, newAccount];
-    saveAccounts(next);
-    const { password: _, ...safeUser } = newAccount;
-    setCurrentUser(safeUser);
-    saveSecureSession(newAccount.email, true, 'password');
-    showToast(`Hesabınız güvenle oluşturuldu, ${newAccount.name}! (Rol: Ziyaretçi)`);
-    return { ok: true, message: `Kaydınız tamamlandı, ${newAccount.name}!` };
+    setCurrentUser(fbRes.user);
+    showToast(`Hesabınız Firebase üzerinde oluşturuldu, ${fbRes.user.name}!`);
+    return { ok: true, message: fbRes.message };
   };
 
-  const isFounderAccount = currentUser?.email.toLowerCase() === 'semihakkoyun9@gmail.com';
+  const isFounderAccount = currentUser?.email.toLowerCase() === FOUNDER_CURATOR_EMAIL;
 
-  // Yalnızca doğrulanmış Google OAuth 2.0 JWT belirteci ile çağrılır (sahte giriş yok)
-  const handleVerifiedGoogleOAuth = (
-    name: string,
-    email: string
-  ): { ok: boolean; message: string } => {
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
-    if (existing) {
-      const { password: _, ...safeUser } = existing;
-      setCurrentUser(safeUser);
-      saveSecureSession(existing.email, true, 'google_oauth');
-      showToast(`Google OAuth ile giriş yapıldı: ${existing.name}`);
-      return { ok: true, message: `Google ile giriş yapıldı: ${existing.name}` };
+  const handleGoogleSignIn = async (): Promise<{ ok: boolean; message: string }> => {
+    const fbRes = await loginWithFirebaseGoogle();
+    if (!fbRes.ok || !fbRes.user) {
+      return { ok: false, message: fbRes.message };
     }
-
-    const role: UserRole = cleanEmail === 'semihakkoyun9@gmail.com' ? 'curator' : 'visitor';
-    const newAccount: RegisteredAccount = {
-      id: Date.now(),
-      name,
-      email: cleanEmail,
-      password: 'google_oauth_verified_' + Date.now(),
-      role,
-      joinedDate: new Date().toISOString().split('T')[0],
-    };
-    saveAccounts([...accounts, newAccount]);
-    const { password: _, ...safeUser } = newAccount;
-    setCurrentUser(safeUser);
-    saveSecureSession(newAccount.email, true, 'google_oauth');
-    showToast(`Google hesabınız doğrulandı, hoş geldiniz ${name}!`);
-    return { ok: true, message: `Hoş geldiniz, ${name}!` };
+    clearFailedLoginAttempts();
+    setCurrentUser(fbRes.user);
+    showToast(`Google ile giriş yapıldı: ${fbRes.user.name}`);
+    return { ok: true, message: fbRes.message };
   };
 
   const handleChangePassword = async (
@@ -352,14 +253,6 @@ export default function App() {
     newPassword: string
   ): Promise<{ ok: boolean; message: string }> => {
     if (!currentUser) return { ok: false, message: 'Aktif oturum bulunamadı.' };
-    const cleanEmail = currentUser.email.toLowerCase();
-    const existing = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
-    if (!existing) return { ok: false, message: 'Hesap kaydı bulunamadı.' };
-
-    const currentHash = await hashPassword(cleanEmail, currentPassword);
-    if (existing.password !== currentHash && existing.password !== currentPassword) {
-      return { ok: false, message: 'Mevcut şifreniz doğrulanamadı.' };
-    }
     const strength = evaluatePasswordStrength(newPassword);
     if (!strength.isValid) {
       return {
@@ -368,76 +261,56 @@ export default function App() {
       };
     }
 
-    const nextHash = await hashPassword(cleanEmail, newPassword);
-    const next = accounts.map((acc) =>
-      acc.email.toLowerCase() === cleanEmail ? { ...acc, password: nextHash } : acc
-    );
-    saveAccounts(next);
-    showToast('✓ Şifreniz SHA-256 ile güncellendi.');
-    return { ok: true, message: 'Şifreniz başarıyla güncellendi.' };
+    const res = await changeFirebasePassword(currentPassword, newPassword);
+    if (res.ok) {
+      showToast('✓ Şifreniz Firebase Authentication üzerinde güncellendi.');
+    }
+    return res;
   };
 
   const handleResetPassword = async (
-    email: string,
-    newPassword: string
+    email: string
   ): Promise<{ ok: boolean; message: string }> => {
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
-    if (!existing) {
-      return { ok: false, message: 'Bu e-posta adresine kayıtlı bir hesap bulunamadı.' };
+    const res = await sendFirebasePasswordReset(email);
+    if (res.ok) {
+      clearFailedLoginAttempts();
+      showToast('✓ Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.');
     }
-    if (existing.password.startsWith('google_oauth_verified_')) {
-      return {
-        ok: false,
-        message: 'Bu hesap Google OAuth ile oluşturulmuştur. Lütfen Google ile giriş yapın.',
-      };
-    }
-    const strength = evaluatePasswordStrength(newPassword);
-    if (!strength.isValid) {
-      return {
-        ok: false,
-        message: 'Yeni şifreniz en az 8 karakter, büyük/küçük harf ve rakam içermelidir.',
-      };
-    }
-    const nextHash = await hashPassword(cleanEmail, newPassword);
-    const next = accounts.map((acc) =>
-      acc.email.toLowerCase() === cleanEmail ? { ...acc, password: nextHash } : acc
-    );
-    saveAccounts(next);
-    clearFailedLoginAttempts();
-    showToast('✓ Yeni şifreniz SHA-256 ile kaydedildi.');
-    return { ok: true, message: 'Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz.' };
+    return res;
   };
 
   // Kurucu Baş Küratör kendi rolünü test için değiştirdiyse tek tıkla geri alabilir
-  const handleRestoreCuratorRole = () => {
+  const handleRestoreCuratorRole = async () => {
     if (!currentUser || !isFounderAccount) return;
-    const next = accounts.map((acc) =>
-      acc.email.toLowerCase() === 'semihakkoyun9@gmail.com' ? { ...acc, role: 'curator' as UserRole } : acc
+    setAccounts((prev) =>
+      prev.map((acc) =>
+        acc.email.toLowerCase() === FOUNDER_CURATOR_EMAIL ? { ...acc, role: 'curator' as UserRole } : acc
+      )
     );
-    saveAccounts(next);
     setCurrentUser({ ...currentUser, role: 'curator' });
+    await updateFirestoreUserRole(FOUNDER_CURATOR_EMAIL, 'curator');
     showToast('✓ Baş Küratör yetkiniz geri yüklendi!');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutFirebase();
+    purgeLegacyLocalAuthStorage();
     setCurrentUser(null);
-    clearSecureSession();
-    logoutFirebase();
     if (activePage === 'admin') setActivePage('home');
     showToast('Oturumunuz güvenli şekilde kapatıldı.');
   };
 
   // Yalnızca Baş Küratör başkalarına veya kendisine rol atayabilir!
-  const handleChangeUserRole = (targetEmail: string, newRole: UserRole) => {
+  const handleChangeUserRole = async (targetEmail: string, newRole: UserRole) => {
     if (!currentUser || currentUser.role !== 'curator') {
       showToast('Rol değiştirme yetkiniz bulunmuyor.');
       return;
     }
-    const next = accounts.map((acc) =>
-      acc.email.toLowerCase() === targetEmail.toLowerCase() ? { ...acc, role: newRole } : acc
+    setAccounts((prev) =>
+      prev.map((acc) =>
+        acc.email.toLowerCase() === targetEmail.toLowerCase() ? { ...acc, role: newRole } : acc
+      )
     );
-    saveAccounts(next);
 
     if (currentUser.email.toLowerCase() === targetEmail.toLowerCase()) {
       setCurrentUser({ ...currentUser, role: newRole });
@@ -445,6 +318,7 @@ export default function App() {
         setActivePage('home');
       }
     }
+    await updateFirestoreUserRole(targetEmail, newRole);
     showToast(`${targetEmail} hesabının rolü "${newRole}" olarak güncellendi.`);
   };
 
@@ -721,7 +595,7 @@ export default function App() {
             onBack={() => navigateTo('home')}
             onLogin={handleLogin}
             onRegister={handleRegister}
-            onGoogleLogin={handleVerifiedGoogleOAuth}
+            onGoogleLogin={handleGoogleSignIn}
             onChangePassword={handleChangePassword}
             onResetPassword={handleResetPassword}
             onLogout={handleLogout}
