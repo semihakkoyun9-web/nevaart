@@ -182,6 +182,7 @@ export default function App() {
   const [previousArtwork, setPreviousArtwork] = useState<Artwork | null>(null);
   const [rimAiOpenSignal, setRimAiOpenSignal] = useState(0);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isCuratorPanelOpen, setIsCuratorPanelOpen] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [collectionSearchQuery, setCollectionSearchQuery] = useState('');
@@ -776,6 +777,7 @@ export default function App() {
             onGoToQuotes={() => navigateTo('quotes')}
           />
         ) : activePage === 'auth' ? (
+          <>
           <AuthPage
             currentUser={currentUser}
             isFounderAccount={isFounderAccount}
@@ -790,11 +792,31 @@ export default function App() {
             onResetPassword={handleResetPassword}
             onLogout={handleLogout}
             onRestoreCuratorRole={handleRestoreCuratorRole}
-            onOpenAdminPanel={() => navigateTo('admin')}
+            onOpenAdminPanel={() => setIsCuratorPanelOpen((open) => !open)}
+            isAdminPanelOpen={isCuratorPanelOpen}
             onOpenFavorites={() => navigateTo('favorites')}
             avatarUrl={userAvatarUrl}
             onUpdateAvatar={handleUpdateUserAvatar}
           />
+          {isCuratorPanelOpen && currentUser?.role === 'curator' && (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+              <CuratorAdminPage
+                currentUser={currentUser}
+                accounts={accounts}
+                pendingSubmissions={pendingSubmissions}
+                artworks={artworks}
+                currentLang={currentLang}
+                onApproveSubmission={handleApproveSubmission}
+                onRejectSubmission={handleRejectSubmission}
+                onChangeUserRole={handleChangeUserRole}
+                onToggleCuratorPick={handleToggleCuratorPick}
+                onDeleteArtwork={handleDeleteArtwork}
+                onBack={() => setIsCuratorPanelOpen(false)}
+                embedded
+              />
+            </div>
+          )}
+          </>
         ) : activePage === 'admin' ? (
           <CuratorAdminPage
             currentUser={currentUser || GUEST_USER}

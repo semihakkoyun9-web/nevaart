@@ -320,37 +320,9 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
         </p>
       </div>
 
-      {/* Architectural Gallery Portal Stage (Left & Right Golden Thresholds + Gradual Fade) */}
+      {/* Gallery stage with artwork focused navigation */}
       <div className="relative z-10 max-w-5xl mx-auto">
-        {/* Left Entry Gallery Portal Line (Kartların çıkış eşiği) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-0 top-5 bottom-5 z-[160] flex items-center"
-        >
-          <div className="relative h-full flex flex-col items-center justify-between">
-            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
-            <div className="w-[2px] flex-1 bg-gradient-to-b from-[#E3C289]/85 via-[#C59B5F] to-[#E3C289]/85 shadow-[0_0_18px_rgba(227,194,137,0.65)]" />
-            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
-          </div>
-          <div className="w-px h-[82%] ml-1.5 bg-gradient-to-b from-transparent via-[#E3C289]/45 to-transparent" />
-          <div className="w-10 sm:w-20 h-full bg-gradient-to-r from-[#141416]/75 via-[#141416]/25 to-transparent" />
-        </div>
-
-        {/* Right Exit Gallery Portal Line (Kartların geçiş eşiği) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-5 bottom-5 z-[160] flex items-center"
-        >
-          <div className="w-10 sm:w-20 h-full bg-gradient-to-l from-[#141416]/75 via-[#141416]/25 to-transparent" />
-          <div className="w-px h-[82%] mr-1.5 bg-gradient-to-b from-transparent via-[#E3C289]/45 to-transparent" />
-          <div className="relative h-full flex flex-col items-center justify-between">
-            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
-            <div className="w-[2px] flex-1 bg-gradient-to-b from-[#E3C289]/85 via-[#C59B5F] to-[#E3C289]/85 shadow-[0_0_18px_rgba(227,194,137,0.65)]" />
-            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
-          </div>
-        </div>
-
-        {/* Smooth Non-Overlapping Panoramic Gallery Stage clipped cleanly inside the two golden thresholds */}
+        {/* Panoramic artwork stage */}
         <div
           ref={containerRef}
           onPointerDown={handlePointerDown}
@@ -500,32 +472,31 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
       {/* Active Artwork Spotlight Preview Strip */}
       {activeArt && (
         <div className="relative z-10 max-w-lg mx-auto mt-3 sm:mt-4 px-2 sm:px-4">
-          {/* Compact Sliding Pagination Window + Counter */}
-          <div className="flex items-center justify-center gap-2 mb-1 lg:mb-3">
-            <div className="flex items-center gap-1.5">
-              {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+          {/* Artwork filmstrip replaces the hard-to-see slider bars */}
+          <div className="flex items-center justify-center gap-2 sm:gap-3 mb-1 lg:mb-3">
+            <span className="shrink-0 text-[10px] font-mono text-stone-700 bg-white/90 border border-stone-200 px-2.5 py-1 rounded-full shadow-2xs">
+              {activeIndex + 1} / {count}
+            </span>
+            <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+              {[-2, -1, 0, 1, 2].map((offset) => {
                 const targetIdx = ((activeIndex + offset) % count + count) % count;
+                const artwork = artworks[targetIdx];
                 const isActive = offset === 0;
                 return (
                   <button
                     key={offset}
                     type="button"
                     onClick={() => rotateToCard(targetIdx)}
-                    aria-label={`Go to slide ${targetIdx + 1}`}
-                    className={`transition-all duration-300 rounded-full cursor-pointer ${
-                      isActive
-                        ? 'w-7 h-1.5 bg-black'
-                        : Math.abs(offset) === 1
-                        ? 'w-2 h-1.5 bg-stone-500 hover:bg-stone-700'
-                        : 'w-1.5 h-1.5 bg-stone-400 hover:bg-stone-600'
-                    }`}
-                  />
+                    aria-label={`${currentLang === 'tr' ? 'Eseri göster' : 'Show artwork'}: ${artwork.title}`}
+                    title={`${artwork.title} · ${artwork.artist}`}
+                    className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden border-2 transition-all duration-200 cursor-pointer ${isActive ? 'border-[#E3C289] scale-110 shadow-[0_0_0_3px_rgba(227,194,137,0.2)]' : 'border-white/50 opacity-70 hover:opacity-100 hover:scale-105'}`}
+                  >
+                    <img src={artwork.imageUrl} alt="" className="w-full h-full object-cover" />
+                    {isActive && <span className="absolute inset-x-0 bottom-0 h-1 bg-[#E3C289]" />}
+                  </button>
                 );
               })}
             </div>
-            <span className="text-[10px] font-mono text-stone-700 bg-white/90 border border-stone-200 px-2 py-0.5 rounded-full shadow-2xs">
-              {activeIndex + 1} / {count}
-            </span>
           </div>
 
           {/* Quick Details Pill — Desktop Only so mobile bottom navigation bar never overlaps! */}

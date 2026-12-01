@@ -22,46 +22,70 @@ export function saveLiveArtQuotes(quotes: ArtQuote[]): void {
 interface WikiquotePage {
   pageid: number;
   title: string;
-  extract?: string;
+  revisions?: Array<{ slots?: { main?: { content?: string } } }>;
   fullurl?: string;
 }
 
-/** Fetches quote excerpts from Wikiquote pages matching the active search. */
-export async function fetchLiveArtQuotes(searchTerm = '', language: 'tr' | 'en' = 'tr'): Promise<ArtQuote[]> {
+function cleanWikiquoteLine(line: string): string {
+  return line
+    .replace(/^\*+\s*/, '')
+    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, '$1')
+    .replace(/\{\{[^{}]*\}\}/g, '')
+    .replace(/'{2,5}/g, '')
+    .replace(/\s*\[[0-9]+\]\s*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractQuote(page: WikiquotePage): string | null {
+  const wikitext = page.revisions?.[0]?.slots?.main?.content || '';
+  const lines = wikitext.split(/\r?\n/);
+  const headingIndex = lines.findIndex((line) => /^={2,}\s*(?:quotes?|quotations?)\s*={2,}\s*$/i.test(line));
+  if (headingIndex < 0) return null;
+  const nextHeadingIndex = lines.findIndex((line, index) => index > headingIndex && /^={2,}\s*[^=].*?\s*={2,}\s*$/.test(line));
+  const section = lines.slice(headingIndex + 1, nextHeadingIndex < 0 ? undefined : nextHeadingIndex).join('\n');
+  const bullets = section.match(/^\*+\s+.+$/gm) || [];
+  for (const bullet of bullets) {
+    const quote = cleanWikiquoteLine(bullet);
+    if (quote.length >= 35 && quote.length <= 320) return quote;
+  }
+
+  // Some Wikiquote pages store the excerpt in a Q template instead of a plain list item.
+  const templateQuote = wikitext.match(/\{\{Q\|([^|}\n]{35,320})/i)?.[1];
+  if (templateQuote) return cleanWikiquoteLine(templateQuote);
+  return null;
+}
+
+async function fetchFromWikiquote(searchTerm: string, language: 'tr' | 'en'): Promise<ArtQuote[]> {
   const params = new URLSearchParams({
     action: 'query',
     generator: 'search',
-    gsrsearch: searchTerm.trim() || 'artists painters',
+    gsrsearch: searchTerm.trim() || 'art',
     gsrnamespace: '0',
-    gsrlimit: '12',
-    prop: 'extracts|info',
-    explaintext: '1',
-    exchars: '5000',
+    gsrlimit: '20',
+    prop: 'revisions|info',
+    rvprop: 'content',
+    rvslots: 'main',
     inprop: 'url',
     format: 'json',
+    formatversion: '2',
     origin: '*',
   });
   const response = await fetch(`https://${language}.wikiquote.org/w/api.php?${params}`);
   if (!response.ok) throw new Error(`Wikiquote HTTP ${response.status}`);
 
   const payload = await response.json();
-  const pages: WikiquotePage[] = Object.values(payload?.query?.pages || {});
+  const pages: WikiquotePage[] = Array.isArray(payload?.query?.pages)
+    ? payload.query.pages
+    : Object.values(payload?.query?.pages || {});
   const quotes: ArtQuote[] = [];
 
   for (const page of pages) {
-    const rawExtract = page.extract || '';
-    const extract = rawExtract.replace(/\s+/g, ' ').trim();
-    // Prefer explicit quotation marks; Wikiquote also formats genuine excerpts as bullets.
-    const matches = extract.match(/[“"]([^”"]{35,320})[”"]/g) || [];
-    const quotedText = matches
-      .map((match) => match.replace(/^[“"]|[”"]$/g, '').trim())
-      .find((value) => value.length >= 35);
-    const quoteSection = rawExtract.split(/(?:^|\n)\s*=+\s*quotes\s*=+\s*/i).slice(1).join('\n');
-    const bulletText = quoteSection.match(/^\s*\*+\s+(.{35,320})$/m)?.[1]
-      ?.replace(/\s+/g, ' ')
-      .replace(/\s*\[[0-9]+\]\s*/g, '')
-      .trim();
-    const quote = quotedText || bulletText;
+    const quote = extractQuote(page);
     if (!quote || !page.fullurl) continue;
 
     const id = 1_000_000 + page.pageid;
@@ -88,4 +112,12 @@ export async function fetchLiveArtQuotes(searchTerm = '', language: 'tr' | 'en' 
   }
 
   return quotes;
+}
+
+/** Fetch sourced quotation entries from Wikiquote's structured page markup. */
+export async function fetchLiveArtQuotes(searchTerm = '', language: 'tr' | 'en' = 'tr'): Promise<ArtQuote[]> {
+  const primary = await fetchFromWikiquote(searchTerm, language);
+  if (primary.length > 0 || language === 'en') return primary;
+  // Turkish Wikiquote is smaller; transparently try the English archive before reporting no matches.
+  return fetchFromWikiquote(searchTerm || 'art', 'en');
 }

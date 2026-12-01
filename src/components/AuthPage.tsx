@@ -63,6 +63,7 @@ interface AuthPageProps {
   onLogout: () => void;
   onRestoreCuratorRole?: () => void;
   onOpenAdminPanel?: () => void;
+  isAdminPanelOpen?: boolean;
   onOpenFavorites?: () => void;
 }
 
@@ -92,6 +93,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onLogout,
   onRestoreCuratorRole,
   onOpenAdminPanel,
+  isAdminPanelOpen = false,
   onOpenFavorites,
 }) => {
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'reset'>('login');
@@ -556,7 +558,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   onClick={onOpenAdminPanel}
                   className="shrink-0 py-3 px-5 bg-white hover:bg-stone-100 text-[#111113] text-xs font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
-                  <span>{currentLang === 'tr' ? 'Paneli Aç' : 'Open Panel'}</span>
+                  <span>{isAdminPanelOpen ? (currentLang === 'tr' ? 'Paneli Kapat' : 'Close Panel') : (currentLang === 'tr' ? 'Profilde Aç' : 'Open in Profile')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

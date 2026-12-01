@@ -277,7 +277,7 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
               </div>
 
               {/* Right Stage: Classical Arched Gallery Window for Map + Sculpted Dossier (7 cols) */}
-              <div className="lg:col-span-7 flex flex-col gap-5">
+              <div className="lg:col-span-7 flex flex-col gap-5 lg:sticky lg:top-[92px] lg:h-[calc(92vh-220px)] lg:max-h-[calc(92vh-220px)] lg:min-h-[470px] lg:overflow-hidden">
                 {/* Architectural Arch-Framed Interactive Map Viewport */}
                 <div className="relative pt-4">
                   {/* Floating Brass Compass Crest atop the Arch */}
@@ -307,7 +307,7 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
                 </div>
 
                 {/* Curatorial Exhibition Dossier Card */}
-                <div className="bg-white/95 border border-[#E5D7BE] rounded-[26px] p-5 sm:p-6 shadow-xs space-y-4">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white/95 border border-[#E5D7BE] rounded-[26px] p-5 sm:p-6 shadow-xs space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="inline-flex items-center gap-1.5 text-[11px] text-[#8C5B2A] font-mono bg-[#FAF5EB] border border-[#E5D7BE] px-3 py-1 rounded-full">
                       <Calendar className="w-3.5 h-3.5" />

@@ -26,6 +26,7 @@ interface CuratorAdminPageProps {
   onToggleCuratorPick: (artworkId: number) => void;
   onDeleteArtwork: (artworkId: number) => void;
   onBack: () => void;
+  embedded?: boolean;
 }
 
 export const CuratorAdminPage: React.FC<CuratorAdminPageProps> = ({
@@ -40,6 +41,7 @@ export const CuratorAdminPage: React.FC<CuratorAdminPageProps> = ({
   onToggleCuratorPick,
   onDeleteArtwork,
   onBack,
+  embedded = false,
 }) => {
   const [tab, setTab] = useState<'approvals' | 'users' | 'catalog'>('approvals');
 
@@ -71,10 +73,10 @@ export const CuratorAdminPage: React.FC<CuratorAdminPageProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5]">
+    <div className={embedded ? 'overflow-hidden rounded-3xl border border-[#E8E2D9] bg-white shadow-xl' : 'min-h-screen bg-[#FAF8F5]'}>
       {/* Dark Luxury Header */}
       <div className="bg-[#111113] text-white border-b border-stone-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${embedded ? 'py-6' : 'py-12'}`}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <div className="inline-flex items-center gap-2 mb-3">
@@ -135,7 +137,7 @@ export const CuratorAdminPage: React.FC<CuratorAdminPageProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${embedded ? 'py-6' : 'py-10'}`}>
         {/* TAB 1: PENDING ARTWORK APPROVALS */}
         {tab === 'approvals' && (
           <div>
