@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { initialArtworks, initialCategories, initialReviews } from './data/mockArtworks';
 import { Artwork, CuratorReview, User, UserRole } from './types';
+import { enrichArtworkBilingual } from './utils/artworkLocalization';
 import {
   purgeLegacyLocalAuthStorage,
   evaluatePasswordStrength,
@@ -461,7 +462,8 @@ export default function App() {
         existingAcc.add(acc);
         const artist = item.creators?.[0]?.description?.replace(/\s*\(.*?\)\s*/g, '').trim() || 'Müze Ustası';
         const year = parseInt(item.creation_date_latest || item.creation_date_earliest || '1850', 10) || 1850;
-        newWorks.push({
+        const cleanRawDesc = (item.wall_description || item.description || '').replace(/<[^>]+>/g, '').trim();
+        newWorks.push(enrichArtworkBilingual({
           id: nextId++,
           slug: `cma-${item.id}`,
           accessionNumber: acc,
@@ -471,14 +473,14 @@ export default function App() {
           artistBioEn: item.creators?.[0]?.description || artist,
           category: cats[nextId % cats.length],
           year,
-          mediumTr: `${item.technique || 'Tuval üzerine yağlı boya'} (Cleveland Museum of Art)`,
-          mediumEn: item.technique || 'Oil on canvas',
+          mediumTr: `${item.technique || 'Oil on canvas'} (Cleveland Museum of Art)`,
+          mediumEn: `${item.technique || 'Oil on canvas'} (Cleveland Museum of Art)`,
           dimensions: item.measurements || 'Müze Arşiv Ebatı',
           resolution: 'Cleveland Museum of Art Open Access CC0',
-          storyTr: (item.wall_description || item.description || `${artist} tarafından ${item.creation_date || year} döneminde üretilen orijinal müze eseri.`).replace(/<[^>]+>/g, ''),
-          storyEn: (item.wall_description || item.description || `Original CC0 artwork by ${artist}.`).replace(/<[^>]+>/g, ''),
-          technicalDetailsTr: `${item.technique || 'Yağlı boya'} · Envanter: ${acc} (CC0).`,
-          technicalDetailsEn: `${item.technique || 'Oil on canvas'} · Accession: ${acc}.`,
+          storyTr: cleanRawDesc || `${artist} tarafından ${item.creation_date || year} döneminde üretilen orijinal müze eseri.`,
+          storyEn: cleanRawDesc || `Original CC0 museum artwork created by ${artist} around ${item.creation_date || year}.`,
+          technicalDetailsTr: `${item.technique || 'Oil on canvas'} · Envanter: ${acc} · Bölüm: ${item.department || 'Paintings'} (CC0 Açık Erişim).`,
+          technicalDetailsEn: `${item.technique || 'Oil on canvas'} · Accession: ${acc} · Department: ${item.department || 'Paintings'} (CC0 Open Access).`,
           imageUrl: item.images.web.url,
           colorPalette: [
             { hex: '#2C3A44', percentage: 35, name: 'Müze Derin Tonu', rgb: [44, 58, 68] },
@@ -497,7 +499,7 @@ export default function App() {
             lng: -81.6117
           },
           tags: [artist.toLowerCase(), 'cleveland museum', 'open access cc0', String(year)]
-        });
+        }));
       }
 
       if (newWorks.length > 0) {

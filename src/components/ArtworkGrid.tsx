@@ -4,6 +4,7 @@ import { translations } from '../data/i18n';
 import { COLOR_FAMILIES as SHARED_COLOR_FAMILIES, computeArtworkColorDensity } from '../utils/colorSearch';
 import { artworkMatchesQuery, scoreArtwork } from '../utils/artworkSearch';
 import { getArtworkOrigin } from '../utils/artworkOrigin';
+import { getLocalizedArtwork } from '../utils/artworkLocalization';
 import { Search, Heart, ArrowUpRight, Palette, Award, X } from 'lucide-react';
 
 interface ArtworkGridProps {
@@ -340,15 +341,22 @@ export const ArtworkGrid: React.FC<ArtworkGridProps> = ({
                       })()}
                     </div>
 
-                    <h3 className="font-serif text-lg font-bold text-stone-900 group-hover:text-amber-900 transition-colors leading-snug">
-                      {art.title}
-                    </h3>
-                    <p className="text-xs text-stone-600 mt-0.5 font-medium">
-                      {art.artist}
-                    </p>
-                    <p className="text-xs text-stone-500 mt-2 line-clamp-2 leading-relaxed">
-                      {currentLang === 'tr' ? art.storyTr : art.storyEn}
-                    </p>
+                    {(() => {
+                      const loc = getLocalizedArtwork(art, currentLang);
+                      return (
+                        <>
+                          <h3 className="font-serif text-lg font-bold text-stone-900 group-hover:text-amber-900 transition-colors leading-snug">
+                            {loc.title}
+                          </h3>
+                          <p className="text-xs text-stone-600 mt-0.5 font-medium">
+                            {art.artist}
+                          </p>
+                          <p className="text-xs text-stone-500 mt-2 line-clamp-2 leading-relaxed">
+                            {loc.story}
+                          </p>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* Action row */}

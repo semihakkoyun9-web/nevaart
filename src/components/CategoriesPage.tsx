@@ -5,6 +5,7 @@ import { artworkMatchesQuery, scoreArtwork } from '../utils/artworkSearch';
 import { ArrowLeft, Palette, Search, Heart, ArrowUpRight, SlidersHorizontal, Landmark, Globe, X } from 'lucide-react';
 import { TimelineRuler } from './TimelineRuler';
 import { getArtworkOrigin, matchesRegionFilter, REGION_FILTERS } from '../utils/artworkOrigin';
+import { getLocalizedArtwork } from '../utils/artworkLocalization';
 
 interface CategoriesPageProps {
   artworks: Artwork[];
@@ -477,7 +478,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                     })()}
                   </div>
                   <h3 className="font-serif text-lg font-bold text-stone-900 group-hover:text-amber-900 leading-snug">
-                    {art.title}
+                    {getLocalizedArtwork(art, currentLang).title}
                   </h3>
                   <p className="text-xs text-stone-600 font-medium mt-0.5">{art.artist}</p>
                 </div>

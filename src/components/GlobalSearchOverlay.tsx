@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Artwork } from '../types';
 import { searchAllArtworks } from '../utils/artworkSearch';
+import { getLocalizedArtwork } from '../utils/artworkLocalization';
 import { Search, X, ArrowRight, CornerDownLeft } from 'lucide-react';
 
 interface GlobalSearchOverlayProps {
@@ -156,9 +157,9 @@ export const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                       className="w-14 h-14 rounded-xl object-cover border border-stone-200 shrink-0 bg-stone-100"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="font-serif text-[15px] font-semibold text-stone-900 truncate">{art.title}</p>
+                      <p className="font-serif text-[15px] font-semibold text-stone-900 truncate">{getLocalizedArtwork(art, currentLang).title}</p>
                       <p className="text-xs text-stone-600 truncate">
-                        {art.artist} · {art.year}
+                        {art.artist} · {art.year} · {getLocalizedArtwork(art, currentLang).originFlag} {getLocalizedArtwork(art, currentLang).originText}
                       </p>
                       <p className="text-[10px] font-mono text-stone-400 truncate">
                         {art.accessionNumber} · {art.exhibitionLocation?.venue}

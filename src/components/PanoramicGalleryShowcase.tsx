@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Artwork } from '../types';
+import { getLocalizedArtwork } from '../utils/artworkLocalization';
 import { ChevronLeft, ChevronRight, BookOpen, Eye } from 'lucide-react';
 
 interface PanoramicGalleryShowcaseProps {
@@ -504,13 +505,19 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
                 className="w-7 h-7 rounded-full object-cover border border-stone-300 shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <span className="font-semibold text-stone-900 truncate block text-xs">
-                  {activeArt.title}
-                </span>
-                <span className="text-[10px] text-stone-500 truncate block">
-                  {activeArt.artist} ·{' '}
-                  {currentLang === 'tr' ? activeArt.mediumTr : activeArt.mediumEn}
-                </span>
+                {(() => {
+                  const loc = getLocalizedArtwork(activeArt, currentLang);
+                  return (
+                    <>
+                      <span className="font-semibold text-stone-900 truncate block text-xs">
+                        {loc.title}
+                      </span>
+                      <span className="text-[10px] text-stone-500 truncate block">
+                        {activeArt.artist} · {loc.medium}
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
             </div>
             <button

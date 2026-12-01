@@ -3,6 +3,7 @@ import { Artwork, CuratorReview, User, ColorSwatch, ColorAnalysisResult, PrintOp
 import { translations } from '../data/i18n';
 import { extractColorsFromImage } from '../utils/colorExtractor';
 import { getArtworkOrigin } from '../utils/artworkOrigin';
+import { useLocalizedArtwork } from '../utils/artworkLocalization';
 import { WhatsAppModal } from './WhatsAppModal';
 import {
   X,
@@ -48,6 +49,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
   onAddReview,
 }) => {
   const t = translations[currentLang];
+  const localized = useLocalizedArtwork(artwork, currentLang);
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [newComment, setNewComment] = useState('');
   const [rating, setRating] = useState(5);
@@ -103,8 +105,8 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
       stopSpeech();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         const textToSpeak = currentLang === 'tr'
-          ? `${artwork.title}. Sanatçı: ${artwork.artist}, ${artwork.year}. ${artwork.storyTr}`
-          : `${artwork.title}, by ${artwork.artist}, ${artwork.year}. ${artwork.storyEn}`;
+          ? `${localized.title}. Sanatçı: ${artwork.artist}, ${artwork.year}. ${localized.story}`
+          : `${localized.title}, by ${artwork.artist}, ${artwork.year}. ${localized.story}`;
         const utterance = new SpeechSynthesisUtterance(textToSpeak);
         utterance.lang = currentLang === 'tr' ? 'tr-TR' : 'en-US';
         utterance.rate = 0.95;
@@ -450,14 +452,14 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                 <div className="p-3 bg-[#FAF8F5] border border-[#E8E2D9] rounded mb-4 text-xs">
                   <div className="flex items-center justify-between mb-1">
                     <strong className="text-stone-900 font-serif text-sm">
-                      {colorAnalysis?.harmonyType || artwork.harmonyMoodTr}
+                      {colorAnalysis?.harmonyType || localized.harmonyMood}
                     </strong>
                     <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">
-                      Işık Skalası: %{colorAnalysis?.averageLuminance ? Math.round((colorAnalysis.averageLuminance / 255) * 100) : 58}
+                      {currentLang === 'tr' ? 'Işık Skalası:' : 'Luminance:'} %{colorAnalysis?.averageLuminance ? Math.round((colorAnalysis.averageLuminance / 255) * 100) : 58}
                     </span>
                   </div>
                   <p className="text-stone-600 text-xs leading-relaxed">
-                    {colorAnalysis?.moodDescription || artwork.harmonyMoodTr}
+                    {colorAnalysis?.moodDescription || localized.harmonyMood}
                   </p>
                 </div>
 
@@ -553,7 +555,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     />
                   </div>
                   <p className="text-[11px] text-stone-600 mt-2 font-serif italic">
-                    &ldquo;{currentLang === 'tr' ? artwork.storyTr.slice(0, 140) : artwork.storyEn.slice(0, 140)}...&rdquo;
+                    &ldquo;{localized.story.slice(0, 140)}...&rdquo;
                   </p>
                 </div>
               )}
@@ -565,10 +567,10 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                 {/* Title & Artist Block */}
                 <div>
                   <span className="text-[10px] uppercase font-mono tracking-widest text-[#78350F] font-semibold">
-                    {artwork.accessionNumber} · {artwork.category}
+                    {artwork.accessionNumber} · {localized.categoryLabel}
                   </span>
                   <h1 className="text-3xl font-serif text-[#1C1917] mt-1 font-medium leading-snug">
-                    {artwork.title}
+                    {localized.title}
                   </h1>
                   <p className="text-stone-700 text-sm font-semibold mt-1">
                     {artwork.artist} ({artwork.year})
@@ -580,43 +582,43 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                   <div className="py-2.5 flex justify-between gap-4">
                     <dt className="text-stone-500 font-sans">{currentLang === 'tr' ? 'Köken & Ekol (Nereli Olduğu)' : 'Origin & Cultural Heritage'}</dt>
                     <dd className="text-stone-900 font-medium flex items-center gap-1.5">
-                      {(() => {
-                        const origin = getArtworkOrigin(artwork, currentLang);
-                        return (
-                          <>
-                            <span className="text-sm">{origin.flag}</span>
-                            <span>{origin.text}</span>
-                          </>
-                        );
-                      })()}
+                      <span className="text-sm">{localized.originFlag}</span>
+                      <span>{localized.originText}</span>
                     </dd>
                   </div>
                   <div className="py-2.5 flex justify-between gap-4">
-                    <dt className="text-stone-500 font-sans">Teknik & Malzeme</dt>
-                    <dd className="text-stone-900 font-medium text-right">{artwork.mediumTr}</dd>
+                    <dt className="text-stone-500 font-sans">{currentLang === 'tr' ? 'Teknik & Malzeme' : 'Medium & Technique'}</dt>
+                    <dd className="text-stone-900 font-medium text-right">{localized.medium}</dd>
                   </div>
                   <div className="py-2.5 flex justify-between gap-4">
-                    <dt className="text-stone-500 font-sans">Ebatlar</dt>
-                    <dd className="text-stone-900 font-medium">{artwork.dimensions}</dd>
+                    <dt className="text-stone-500 font-sans">{currentLang === 'tr' ? 'Ebatlar' : 'Dimensions'}</dt>
+                    <dd className="text-stone-900 font-medium text-right">{localized.dimensions}</dd>
                   </div>
                   <div className="py-2.5 flex justify-between gap-4">
-                    <dt className="text-stone-500 font-sans">Çözünürlük Standardı</dt>
-                    <dd className="text-stone-900 font-mono text-[11px]">{artwork.resolution}</dd>
+                    <dt className="text-stone-500 font-sans">{currentLang === 'tr' ? 'Çözünürlük Standardı' : 'Archival Standard'}</dt>
+                    <dd className="text-stone-900 font-mono text-[11px] text-right">{artwork.resolution}</dd>
                   </div>
                   <div className="py-2.5 flex justify-between gap-4">
-                    <dt className="text-stone-500 font-sans">Sergilendiği Galeri</dt>
-                    <dd className="text-stone-900 font-medium">{artwork.exhibitionLocation.venue} ({artwork.exhibitionLocation.city})</dd>
+                    <dt className="text-stone-500 font-sans">{currentLang === 'tr' ? 'Sergilendiği Galeri' : 'Museum / Gallery'}</dt>
+                    <dd className="text-stone-900 font-medium text-right">{artwork.exhibitionLocation.venue} ({artwork.exhibitionLocation.city})</dd>
                   </div>
                 </dl>
 
                 {/* Deep Creation Story & Curatorial Review */}
                 <div className="mt-6">
-                  <h4 className="font-serif text-lg text-stone-900 mb-2 font-medium">
-                    Yaratım Hikayesi ve Küratör İncelemesi
-                  </h4>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h4 className="font-serif text-lg text-stone-900 font-medium">
+                      {currentLang === 'tr' ? 'Yaratım Hikayesi ve Küratör İncelemesi' : 'Creation Story & Curatorial Essay'}
+                    </h4>
+                    {localized.isAutoTranslating && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 animate-pulse">
+                        {currentLang === 'tr' ? 'Çevriliyor...' : 'Translating...'}
+                      </span>
+                    )}
+                  </div>
                   <div className="text-stone-700 text-xs leading-relaxed space-y-3 font-sans">
                     <p className="first-letter:text-3xl first-letter:font-serif first-letter:font-semibold first-letter:float-left first-letter:mr-2">
-                      {artwork.storyTr}
+                      {localized.story}
                     </p>
                   </div>
                 </div>
@@ -624,20 +626,20 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                 {/* Technical Specifications */}
                 <div className="mt-5 pt-4 border-t border-[#E8E2D9]">
                   <h4 className="font-serif text-base text-stone-900 mb-1.5 font-medium">
-                    Teknik Detaylar ve Teori
+                    {currentLang === 'tr' ? 'Teknik Detaylar ve Teori' : 'Technical Notes & Theory'}
                   </h4>
                   <p className="text-stone-600 text-xs leading-relaxed font-sans">
-                    {artwork.technicalDetailsTr}
+                    {localized.technicalDetails}
                   </p>
                 </div>
 
                 {/* Artist Bio */}
                 <div className="mt-5 pt-4 border-t border-[#E8E2D9]">
                   <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#78716C] mb-1">
-                    Sanatçı Biyografisi
+                    {currentLang === 'tr' ? 'Sanatçı Biyografisi' : 'Artist Biography'}
                   </h4>
                   <p className="text-stone-600 text-xs leading-relaxed font-sans">
-                    {artwork.artistBioTr}
+                    {localized.artistBio}
                   </p>
                 </div>
 

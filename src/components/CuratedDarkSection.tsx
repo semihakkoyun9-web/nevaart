@@ -1,6 +1,7 @@
 import React from 'react';
 import { Artwork } from '../types';
 import { translations } from '../data/i18n';
+import { getLocalizedArtwork } from '../utils/artworkLocalization';
 import { ArrowUpRight, BookOpen, Eye } from 'lucide-react';
 
 interface CuratedDarkSectionProps {
@@ -93,17 +94,22 @@ export const CuratedDarkSection: React.FC<CuratedDarkSectionProps> = ({
                   </div>
 
                   {/* Artwork Info */}
-                  <div className="pt-3.5">
-                    <span className="font-serif font-bold text-white text-base truncate block group-hover:text-amber-400 transition-colors">
-                      {art.title}
-                    </span>
-                    <p className="text-stone-400 text-xs truncate mt-0.5">
-                      {art.artist}
-                    </p>
-                    <p className="text-[11px] text-stone-500 font-mono mt-1 truncate">
-                      {currentLang === 'tr' ? art.mediumTr : art.mediumEn}
-                    </p>
-                  </div>
+                  {(() => {
+                    const loc = getLocalizedArtwork(art, currentLang);
+                    return (
+                      <div className="pt-3.5">
+                        <span className="font-serif font-bold text-white text-base truncate block group-hover:text-amber-400 transition-colors">
+                          {loc.title}
+                        </span>
+                        <p className="text-stone-400 text-xs truncate mt-0.5">
+                          {art.artist}
+                        </p>
+                        <p className="text-[11px] text-stone-500 font-mono mt-1 truncate">
+                          {loc.medium}
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Read Story & Connect Action */}

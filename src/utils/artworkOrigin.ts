@@ -49,6 +49,12 @@ export function getArtworkOrigin(art: Artwork, lang: 'tr' | 'en' = 'tr'): { text
     artist.includes('abidin dino') ||
     artist.includes('fikret mualla') ||
     artist.includes('fatih') ||
+    artist.includes('zonaro') ||
+    artist.includes('pîrî reis') ||
+    artist.includes('piri reis') ||
+    artist.includes('abdülmecid') ||
+    artist.includes('süleyman seyyid') ||
+    artist.includes('nazmi ziya') ||
     bio.includes('osmanlı') ||
     bio.includes('türk')
   ) {
@@ -188,7 +194,13 @@ export function matchesRegionFilter(art: Artwork, regionId: string): boolean {
         artist.includes('mihri') ||
         artist.includes('abidin dino') ||
         artist.includes('fikret mualla') ||
-        artist.includes('bellini')
+        artist.includes('bellini') ||
+        artist.includes('zonaro') ||
+        artist.includes('pîrî reis') ||
+        artist.includes('piri reis') ||
+        artist.includes('abdülmecid') ||
+        artist.includes('süleyman seyyid') ||
+        artist.includes('nazmi ziya')
       );
     case 'italian':
       return o.includes('italya') || o.includes('italy') || artist.includes('da vinci') || artist.includes('botticelli') || artist.includes('michelangelo') || artist.includes('raphael') || artist.includes('raffaello');
