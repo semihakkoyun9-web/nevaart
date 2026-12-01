@@ -200,7 +200,13 @@ export function matchesRegionFilter(art: Artwork, regionId: string): boolean {
         artist.includes('piri reis') ||
         artist.includes('abdülmecid') ||
         artist.includes('süleyman seyyid') ||
-        artist.includes('nazmi ziya')
+        artist.includes('nazmi ziya') ||
+        artist.includes('şevket dağ') ||
+        artist.includes('hüseyin zekai') ||
+        artist.includes('nakkaş') ||
+        artist.includes('vanmour') ||
+        artist.includes('iznik') ||
+        artist.includes('saray nakkaş')
       );
     case 'italian':
       return o.includes('italya') || o.includes('italy') || artist.includes('da vinci') || artist.includes('botticelli') || artist.includes('michelangelo') || artist.includes('raphael') || artist.includes('raffaello');

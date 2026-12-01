@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Calendar, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useMemo, useRef, useState, useEffect, useCallback } from 'react';
+import { Calendar, RotateCcw, GripVertical } from 'lucide-react';
 
 interface TimelineRulerProps {
   minYear?: number;
@@ -24,9 +24,11 @@ const PRESET_PERIODS: PeriodPreset[] = [
   { id: 'early', labelTr: 'Osmanlı Klasik & Rönesans (1400–1650)', labelEn: 'Ottoman & Renaissance (1400–1650)', range: [1400, 1650] },
   { id: 'baroque', labelTr: 'Barok & Lale Devri (1651–1799)', labelEn: 'Baroque & Tulip Era (1651–1799)', range: [1651, 1799] },
   { id: '19th', labelTr: '19. Yüzyıl & Empresyonizm (1800–1899)', labelEn: '19th Century (1800–1899)', range: [1800, 1899] },
-  { id: 'early20th', labelTr: 'Çallı Kuşağı & Erken Cumhuriyet (1900–1950)', labelEn: 'Early Republic & Çallı (1900–1950)', range: [1900, 1950] },
+  { id: 'early20th', labelTr: 'Erken Cumhuriyet & Modernizm (1900–1950)', labelEn: 'Early Republic & Modernism (1900–1950)', range: [1900, 1950] },
   { id: 'modern', labelTr: 'Çağdaş Dönem (1951–2026)', labelEn: 'Contemporary (1951–2026)', range: [1951, 2026] },
 ];
+
+type DragMode = 'start' | 'end' | 'window' | null;
 
 export const TimelineRuler: React.FC<TimelineRulerProps> = ({
   minYear = 1400,
@@ -38,21 +40,34 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
   filteredCount,
 }) => {
   const [start, end] = selectedRange;
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [dragMode, setDragMode] = useState<DragMode>(null);
+  const windowDragRef = useRef<{ anchorClientX: number; initialStart: number; initialEnd: number } | null>(null);
 
-  const totalSpan = maxYear - minYear;
+  // Manual numeric text inputs (synced cleanly with selectedRange)
+  const [startText, setStartText] = useState<string>(String(start));
+  const [endText, setEndText] = useState<string>(String(end));
+
+  useEffect(() => {
+    setStartText(String(start));
+  }, [start]);
+
+  useEffect(() => {
+    setEndText(String(end));
+  }, [end]);
+
+  const totalSpan = Math.max(1, maxYear - minYear);
   const leftPercent = Math.max(0, Math.min(100, ((start - minYear) / totalSpan) * 100));
-  const rightPercent = Math.max(0, Math.min(100, ((maxYear - end) / totalSpan) * 100));
-  const widthPercent = Math.max(0, 100 - leftPercent - rightPercent);
+  const rightPercent = Math.max(0, Math.min(100, ((end - minYear) / totalSpan) * 100));
+  const widthPercent = Math.max(0, rightPercent - leftPercent);
 
-  // Milestone centuries
-  const centuryMilestones = [1400, 1500, 1600, 1700, 1800, 1900, 2000, 2026];
+  const centuryMilestones = [1400, 1500, 1600, 1700, 1800, 1900, 2026];
 
-  // Distribution dots along the ruler
   const densityBins = useMemo(() => {
-    const bins = new Array(50).fill(0);
+    const bins = new Array(52).fill(0);
     for (const yr of artworkYears) {
       if (yr >= minYear && yr <= maxYear) {
-        const idx = Math.min(49, Math.floor(((yr - minYear) / totalSpan) * 50));
+        const idx = Math.min(51, Math.floor(((yr - minYear) / totalSpan) * 52));
         bins[idx] += 1;
       }
     }
@@ -60,28 +75,137 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
     return bins.map((count) => Math.min(100, Math.round((count / maxVal) * 100)));
   }, [artworkYears, minYear, maxYear, totalSpan]);
 
-  const handleStartChange = (val: number) => {
-    const newStart = Math.min(val, end - 5);
-    onChange([Math.max(minYear, newStart), end]);
+  const clientXToYear = useCallback(
+    (clientX: number): number => {
+      const el = trackRef.current;
+      if (!el) return start;
+      const rect = el.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      return Math.round(minYear + ratio * totalSpan);
+    },
+    [minYear, totalSpan, start]
+  );
+
+  // Dragging ONLY starts when grabbing a caliper handle or the active selected window (never on empty track click)
+  const handleStartPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragMode('start');
   };
 
-  const handleEndChange = (val: number) => {
-    const newEnd = Math.max(val, start + 5);
-    onChange([start, Math.min(maxYear, newEnd)]);
+  const handleEndPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragMode('end');
+  };
+
+  const handleWindowPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    windowDragRef.current = {
+      anchorClientX: e.clientX,
+      initialStart: start,
+      initialEnd: end,
+    };
+    setDragMode('window');
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!dragMode) return;
+    e.preventDefault();
+
+    if (dragMode === 'start') {
+      const yr = clientXToYear(e.clientX);
+      const clamped = Math.max(minYear, Math.min(yr, end - 1));
+      if (clamped !== start) onChange([clamped, end]);
+    } else if (dragMode === 'end') {
+      const yr = clientXToYear(e.clientX);
+      const clamped = Math.min(maxYear, Math.max(yr, start + 1));
+      if (clamped !== end) onChange([start, clamped]);
+    } else if (dragMode === 'window' && windowDragRef.current && trackRef.current) {
+      const rect = trackRef.current.getBoundingClientRect();
+      const deltaRatio = (e.clientX - windowDragRef.current.anchorClientX) / Math.max(1, rect.width);
+      const deltaYears = Math.round(deltaRatio * totalSpan);
+      const span = windowDragRef.current.initialEnd - windowDragRef.current.initialStart;
+      let nextStart = windowDragRef.current.initialStart + deltaYears;
+      let nextEnd = nextStart + span;
+      if (nextStart < minYear) {
+        nextStart = minYear;
+        nextEnd = minYear + span;
+      }
+      if (nextEnd > maxYear) {
+        nextEnd = maxYear;
+        nextStart = maxYear - span;
+      }
+      if (nextStart !== start || nextEnd !== end) {
+        onChange([nextStart, nextEnd]);
+      }
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (!dragMode) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    setDragMode(null);
+    windowDragRef.current = null;
+  };
+
+  const commitStartInput = () => {
+    const parsed = parseInt(startText, 10);
+    if (Number.isNaN(parsed)) {
+      setStartText(String(start));
+      return;
+    }
+    const clamped = Math.max(minYear, Math.min(parsed, end - 1));
+    onChange([clamped, end]);
+    setStartText(String(clamped));
+  };
+
+  const commitEndInput = () => {
+    const parsed = parseInt(endText, 10);
+    if (Number.isNaN(parsed)) {
+      setEndText(String(end));
+      return;
+    }
+    const clamped = Math.min(maxYear, Math.max(parsed, start + 1));
+    onChange([start, clamped]);
+    setEndText(String(clamped));
+  };
+
+  const handleKeyAdjust = (which: 'start' | 'end', e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (which === 'start') onChange([Math.max(minYear, start - step), end]);
+      else onChange([start, Math.max(start + 1, end - step)]);
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (which === 'start') onChange([Math.min(end - 1, start + step), end]);
+      else onChange([start, Math.min(maxYear, end + step)]);
+    }
   };
 
   const isResetDisabled = start === minYear && end === maxYear;
 
   return (
     <div className="bg-[#FAF8F5] border border-stone-200/90 rounded-2xl p-4 sm:p-5 shadow-xs transition-all duration-300">
-      {/* Header Info Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-[#111113] text-[#E3C289] flex items-center justify-center shrink-0 shadow-xs">
+      {/* Header Info & Manual Year Controls */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-full bg-[#111113] text-[#E3C289] flex items-center justify-center shrink-0 shadow-xs">
             <Calendar className="w-4 h-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-stone-900">
                 {currentLang === 'tr' ? 'Tarihsel Zaman Cetveli' : 'Historical Timeline Ruler'}
               </h3>
@@ -89,26 +213,71 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
                 {minYear} — {maxYear}
               </span>
             </div>
-            <p className="text-[11px] text-stone-600">
+            <p className="text-[11px] text-stone-600 mt-0.5">
               {currentLang === 'tr'
-                ? 'Cetveli iki yana kaydırarak dilediğiniz yıl aralığındaki eserleri canlı olarak süzün.'
-                : 'Slide the calipers to dynamically filter artworks by specific year spans.'}
+                ? 'Sol veya sağ sürgüyü tutup kaydırın ya da aşağıdaki kutulara doğrudan yıl yazın.'
+                : 'Drag either caliper handle left/right, slide the golden band, or type exact years.'}
             </p>
           </div>
         </div>
 
-        {/* Selected Period Badge & Reset */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="px-3.5 py-1.5 rounded-xl bg-white border border-[#C59B5F]/60 text-stone-900 shadow-2xs flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-[#C59B5F]" />
-            <span className="text-xs font-mono font-bold text-[#111113]">
-              {start} — {end}
-            </span>
-            <span className="text-[11px] font-mono text-stone-500">
+        {/* Manual Start & End Year Number Inputs + Live Count + Reset */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-[#C59B5F]/65 shadow-2xs">
+            <label className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-stone-500">
+              <span>{currentLang === 'tr' ? 'Başlangıç' : 'From'}</span>
+              <input
+                type="number"
+                min={minYear}
+                max={end - 1}
+                value={startText}
+                onChange={(e) => {
+                  setStartText(e.target.value);
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val) && val >= minYear && val < end) {
+                    onChange([val, end]);
+                  }
+                }}
+                onBlur={commitStartInput}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitStartInput();
+                }}
+                aria-label={currentLang === 'tr' ? 'Başlangıç Yılı' : 'Start Year'}
+                className="w-[62px] px-1.5 py-0.5 rounded-lg bg-[#FAF8F5] border border-stone-200 focus:border-[#111113] focus:bg-white text-xs font-mono font-bold text-[#111113] text-center outline-none tabular-nums"
+              />
+            </label>
+
+            <span className="text-stone-400 font-mono text-xs">—</span>
+
+            <label className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-stone-500">
+              <span>{currentLang === 'tr' ? 'Bitiş' : 'To'}</span>
+              <input
+                type="number"
+                min={start + 1}
+                max={maxYear}
+                value={endText}
+                onChange={(e) => {
+                  setEndText(e.target.value);
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val) && val <= maxYear && val > start) {
+                    onChange([start, val]);
+                  }
+                }}
+                onBlur={commitEndInput}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitEndInput();
+                }}
+                aria-label={currentLang === 'tr' ? 'Bitiş Yılı' : 'End Year'}
+                className="w-[62px] px-1.5 py-0.5 rounded-lg bg-[#FAF8F5] border border-stone-200 focus:border-[#111113] focus:bg-white text-xs font-mono font-bold text-[#111113] text-center outline-none tabular-nums"
+              />
+            </label>
+
+            <span className="hidden sm:inline text-[10px] font-mono text-stone-400 pl-1">
               ({end - start} {currentLang === 'tr' ? 'Yıl' : 'Yrs'})
             </span>
+
             {filteredCount !== undefined && (
-              <span className="px-2 py-0.5 rounded-full bg-[#111113] text-[#E3C289] text-[10px] font-mono font-bold ml-1">
+              <span className="px-2 py-0.5 rounded-full bg-[#111113] text-[#E3C289] text-[10px] font-mono font-bold ml-1 tabular-nums">
                 {filteredCount} {currentLang === 'tr' ? 'Eser' : 'Works'}
               </span>
             )}
@@ -119,7 +288,7 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
               type="button"
               onClick={() => onChange([minYear, maxYear])}
               title={currentLang === 'tr' ? 'Cetveli Sıfırla' : 'Reset Ruler'}
-              className="p-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 hover:text-black transition-colors cursor-pointer text-xs flex items-center gap-1"
+              className="px-2.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 hover:text-black transition-colors cursor-pointer text-xs flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline text-[11px]">{currentLang === 'tr' ? 'Sıfırla' : 'Reset'}</span>
@@ -128,34 +297,52 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
         </div>
       </div>
 
-      {/* Interactive Ruler Display & Sliders Track */}
-      <div className="relative pt-6 pb-2 px-2 select-none">
-        {/* Background Mini Density Dots */}
-        <div className="h-6 w-full flex items-end gap-0.5 opacity-60 mb-1 px-1">
-          {densityBins.map((height, i) => (
-            <div
-              key={i}
-              style={{ height: `${Math.max(12, height)}%` }}
-              className="flex-1 bg-stone-300 rounded-t-xs transition-all duration-200 hover:bg-[#C59B5F]"
-            />
-          ))}
+      {/* Interactive Dual-Handle Drag-Only Ruler */}
+      <div className="relative pt-8 pb-2 px-3 select-none">
+        {/* Background Mini Density Histogram */}
+        <div className="h-7 w-full flex items-end gap-0.5 mb-1.5 px-0.5 pointer-events-none">
+          {densityBins.map((height, i) => {
+            const binYear = minYear + (i / 52) * totalSpan;
+            const inRange = binYear >= start && binYear <= end;
+            return (
+              <div
+                key={i}
+                style={{ height: `${Math.max(10, height)}%` }}
+                className={`flex-1 rounded-t-xs transition-colors duration-200 ${
+                  inRange ? 'bg-[#C59B5F]/75' : 'bg-stone-300/60'
+                }`}
+              />
+            );
+          })}
         </div>
 
-        {/* The Metric Ruler Body */}
-        <div className="relative h-12 w-full rounded-xl bg-white border-2 border-stone-300 overflow-hidden shadow-inner flex items-stretch">
-          {/* Active Highlight Golden Track */}
+        {/* The Architectural Ruler Track (Clicking empty space does NOT jump) */}
+        <div
+          ref={trackRef}
+          className="relative h-12 w-full rounded-xl bg-white border-2 border-stone-300 shadow-inner"
+        >
+          {/* Active Highlight Golden Band — Grabbable to slide the whole range */}
           <div
+            onPointerDown={handleWindowPointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
             style={{
               left: `${leftPercent}%`,
               width: `${widthPercent}%`,
             }}
-            className="absolute top-0 bottom-0 bg-[#C59B5F]/20 border-x-2 border-[#111113] pointer-events-none transition-none shadow-sm z-10"
-          >
-            <div className="absolute top-0 bottom-0 left-0 right-0 bg-[linear-gradient(90deg,transparent_0%,rgba(197,155,95,0.15)_50%,transparent_100%)]" />
-          </div>
+            title={
+              currentLang === 'tr'
+                ? 'Aralığı birlikte kaydırmak için basılı tutup sürükleyin'
+                : 'Drag band to pan the entire year window'
+            }
+            className={`absolute top-0 bottom-0 bg-[#C59B5F]/22 border-x-2 border-[#111113] z-10 touch-none ${
+              dragMode === 'window' ? 'cursor-grabbing bg-[#C59B5F]/32' : 'cursor-grab hover:bg-[#C59B5F]/28'
+            }`}
+          />
 
-          {/* Metric ruler ticks: Centurial & Decade graduation marks */}
-          <div className="absolute inset-0 flex justify-between pointer-events-none px-2 z-0">
+          {/* Metric Ruler Ticks & Century Labels */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[10px] z-0">
             {centuryMilestones.map((yr, idx) => {
               const posPercent = ((yr - minYear) / totalSpan) * 100;
               const isFirst = idx === 0;
@@ -164,82 +351,115 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
                 <div
                   key={yr}
                   style={{ left: `${posPercent}%` }}
-                  className={`absolute top-0 bottom-0 flex flex-col justify-between items-center -translate-x-1/2 ${
-                    isFirst ? 'translate-x-0 items-start' : isLast ? '-translate-x-full items-end' : ''
+                  className={`absolute top-0 bottom-0 flex flex-col justify-between items-center ${
+                    isFirst
+                      ? 'translate-x-1.5 items-start'
+                      : isLast
+                        ? '-translate-x-full pr-1.5 items-end'
+                        : '-translate-x-1/2'
                   }`}
                 >
-                  {/* Tall tick line */}
-                  <span className="w-0.5 h-4 bg-stone-400" />
-                  {/* Century label on the ruler */}
-                  <span className="text-[9px] font-mono font-bold text-stone-500 pb-1">
+                  <span className="w-0.5 h-3.5 bg-stone-400" />
+                  <span className="text-[9px] font-mono font-bold text-stone-500">
                     {yr}
                   </span>
-                  {/* Bottom tick line */}
                   <span className="w-0.5 h-2 bg-stone-300" />
                 </div>
               );
             })}
 
-            {/* Sub-decade small tick marks */}
-            {Array.from({ length: 30 }).map((_, i) => (
+            {Array.from({ length: 36 }).map((_, i) => (
               <span
                 key={i}
-                style={{ left: `${(i / 29) * 100}%` }}
-                className="absolute top-0 w-px h-2 bg-stone-200 pointer-events-none"
+                style={{ left: `${(i / 35) * 100}%` }}
+                className="absolute top-0 w-px h-2 bg-stone-200"
               />
             ))}
           </div>
 
-          {/* Dual Range Inputs overlaid directly on top */}
-          <input
-            type="range"
-            min={minYear}
-            max={maxYear}
-            step={1}
-            value={start}
-            onChange={(e) => handleStartChange(Number(e.target.value))}
-            aria-label={currentLang === 'tr' ? 'Başlangıç Yılı' : 'Start Year'}
-            className="timeline-slider-thumb absolute inset-0 w-full h-full opacity-0 cursor-ew-resize z-20"
-          />
-          <input
-            type="range"
-            min={minYear}
-            max={maxYear}
-            step={1}
-            value={end}
-            onChange={(e) => handleEndChange(Number(e.target.value))}
-            aria-label={currentLang === 'tr' ? 'Bitiş Yılı' : 'End Year'}
-            className="timeline-slider-thumb absolute inset-0 w-full h-full opacity-0 cursor-ew-resize z-20"
-          />
-        </div>
+          {/* LEFT DRAG HANDLE (Start Year) */}
+          <button
+            type="button"
+            role="slider"
+            aria-label={currentLang === 'tr' ? 'Başlangıç yılı sürgüsü' : 'Start year handle'}
+            aria-valuemin={minYear}
+            aria-valuemax={end - 1}
+            aria-valuenow={start}
+            onPointerDown={handleStartPointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onKeyDown={(e) => handleKeyAdjust('start', e)}
+            style={{ left: `${leftPercent}%` }}
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-30 touch-none outline-none group flex flex-col items-center ${
+              dragMode === 'start' ? 'cursor-grabbing z-40 scale-105' : 'cursor-grab hover:scale-105'
+            } transition-transform`}
+          >
+            {/* Floating Year Pill Above Left Handle */}
+            <span
+              className={`absolute -top-8 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-md whitespace-nowrap tabular-nums transition-colors ${
+                dragMode === 'start'
+                  ? 'bg-[#78350F] text-white'
+                  : 'bg-[#111113] text-[#E3C289]'
+              }`}
+            >
+              {start}
+            </span>
+            {/* Tactile Brass/Obsidian Grip */}
+            <span
+              className={`w-6 h-11 rounded-full bg-[#111113] border-2 flex items-center justify-center shadow-lg transition-colors ${
+                dragMode === 'start'
+                  ? 'border-amber-300 ring-4 ring-[#C59B5F]/35'
+                  : 'border-[#E3C289] group-hover:border-amber-200'
+              }`}
+            >
+              <GripVertical className="w-3.5 h-3.5 text-[#E3C289]" />
+            </span>
+          </button>
 
-        {/* Visual Caliper Thumbs (Brass markers) showing exact selected years */}
-        <div
-          style={{ left: `${leftPercent}%` }}
-          className="absolute top-7 -translate-x-1/2 pointer-events-none flex flex-col items-center z-30 transition-none"
-        >
-          <div className="px-2 py-0.5 rounded-md bg-[#111113] text-[#E3C289] text-[10px] font-mono font-bold shadow-md whitespace-nowrap -translate-y-6">
-            ▲ {start}
-          </div>
-          <div className="w-4 h-9 rounded-full bg-[#111113] border-2 border-[#E3C289] shadow-md flex items-center justify-center">
-            <span className="w-1 h-3 bg-[#E3C289] rounded-full" />
-          </div>
-        </div>
-
-        <div
-          style={{ left: `${100 - rightPercent}%` }}
-          className="absolute top-7 -translate-x-1/2 pointer-events-none flex flex-col items-center z-30 transition-none"
-        >
-          <div className="px-2 py-0.5 rounded-md bg-[#111113] text-[#E3C289] text-[10px] font-mono font-bold shadow-md whitespace-nowrap -translate-y-6">
-            ▲ {end}
-          </div>
-          <div className="w-4 h-9 rounded-full bg-[#111113] border-2 border-[#E3C289] shadow-md flex items-center justify-center">
-            <span className="w-1 h-3 bg-[#E3C289] rounded-full" />
-          </div>
+          {/* RIGHT DRAG HANDLE (End Year) */}
+          <button
+            type="button"
+            role="slider"
+            aria-label={currentLang === 'tr' ? 'Bitiş yılı sürgüsü' : 'End year handle'}
+            aria-valuemin={start + 1}
+            aria-valuemax={maxYear}
+            aria-valuenow={end}
+            onPointerDown={handleEndPointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onKeyDown={(e) => handleKeyAdjust('end', e)}
+            style={{ left: `${rightPercent}%` }}
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-30 touch-none outline-none group flex flex-col items-center ${
+              dragMode === 'end' ? 'cursor-grabbing z-40 scale-105' : 'cursor-grab hover:scale-105'
+            } transition-transform`}
+          >
+            {/* Floating Year Pill Above Right Handle */}
+            <span
+              className={`absolute -top-8 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-md whitespace-nowrap tabular-nums transition-colors ${
+                dragMode === 'end'
+                  ? 'bg-[#78350F] text-white'
+                  : 'bg-[#111113] text-[#E3C289]'
+              }`}
+            >
+              {end}
+            </span>
+            {/* Tactile Brass/Obsidian Grip */}
+            <span
+              className={`w-6 h-11 rounded-full bg-[#111113] border-2 flex items-center justify-center shadow-lg transition-colors ${
+                dragMode === 'end'
+                  ? 'border-amber-300 ring-4 ring-[#C59B5F]/35'
+                  : 'border-[#E3C289] group-hover:border-amber-200'
+              }`}
+            >
+              <GripVertical className="w-3.5 h-3.5 text-[#E3C289]" />
+            </span>
+          </button>
         </div>
       </div>
 
-      {/* Quick Era Presets row */}
+      {/* Quick Era Presets Row */}
       <div className="mt-4 pt-3 border-t border-stone-200/60">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
           <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 shrink-0 mr-1">
@@ -254,7 +474,7 @@ export const TimelineRuler: React.FC<TimelineRulerProps> = ({
                 onClick={() => onChange(p.range)}
                 className={`text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap transition-all duration-200 cursor-pointer font-medium border ${
                   isMatch
-                    ? 'bg-[#111113] text-white border-[#111113] shadow-xs scale-102'
+                    ? 'bg-[#111113] text-white border-[#111113] shadow-xs'
                     : 'bg-white hover:bg-stone-100 text-stone-700 border-stone-200 hover:border-stone-400'
                 }`}
               >
