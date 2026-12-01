@@ -265,7 +265,7 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
       id="hero"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      className="relative pt-24 sm:pt-28 pb-16 px-4 overflow-hidden bg-[#141416] select-none outline-none"
+      className="relative pt-24 sm:pt-28 pb-24 lg:pb-16 px-3 sm:px-4 overflow-hidden bg-[#141416] select-none outline-none"
     >
       {/* Dynamic Dark-Shaded Changing Artwork Backdrop (Clearly Visible Masterpiece) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
@@ -320,23 +320,53 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
         </p>
       </div>
 
-      {/* Smooth Non-Overlapping Panoramic Gallery Stage */}
-      <div
-        ref={containerRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onMouseEnter={() => {
-          isHoveredRef.current = true;
-        }}
-        onMouseLeave={() => {
-          isHoveredRef.current = false;
-        }}
-        className={`relative z-10 max-w-5xl mx-auto h-[410px] sm:h-[475px] md:h-[515px] flex items-center justify-center select-none touch-pan-y overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,black_7%,black_93%,transparent_100%)] ${
-          isDragging ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
-      >
+      {/* Architectural Gallery Portal Stage (Left & Right Golden Thresholds + Gradual Fade) */}
+      <div className="relative z-10 max-w-5xl mx-auto">
+        {/* Left Entry Gallery Portal Line (Kartların çıkış eşiği) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-5 bottom-5 z-[160] flex items-center"
+        >
+          <div className="relative h-full flex flex-col items-center justify-between">
+            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
+            <div className="w-[2px] flex-1 bg-gradient-to-b from-[#E3C289]/85 via-[#C59B5F] to-[#E3C289]/85 shadow-[0_0_18px_rgba(227,194,137,0.65)]" />
+            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
+          </div>
+          <div className="w-px h-[82%] ml-1.5 bg-gradient-to-b from-transparent via-[#E3C289]/45 to-transparent" />
+          <div className="w-10 sm:w-20 h-full bg-gradient-to-r from-[#141416]/75 via-[#141416]/25 to-transparent" />
+        </div>
+
+        {/* Right Exit Gallery Portal Line (Kartların geçiş eşiği) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-5 bottom-5 z-[160] flex items-center"
+        >
+          <div className="w-10 sm:w-20 h-full bg-gradient-to-l from-[#141416]/75 via-[#141416]/25 to-transparent" />
+          <div className="w-px h-[82%] mr-1.5 bg-gradient-to-b from-transparent via-[#E3C289]/45 to-transparent" />
+          <div className="relative h-full flex flex-col items-center justify-between">
+            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
+            <div className="w-[2px] flex-1 bg-gradient-to-b from-[#E3C289]/85 via-[#C59B5F] to-[#E3C289]/85 shadow-[0_0_18px_rgba(227,194,137,0.65)]" />
+            <span className="w-2.5 h-2.5 rotate-45 border border-[#E3C289] bg-[#141416] shadow-[0_0_10px_rgba(227,194,137,0.65)] shrink-0" />
+          </div>
+        </div>
+
+        {/* Smooth Non-Overlapping Panoramic Gallery Stage clipped cleanly inside the two golden thresholds */}
+        <div
+          ref={containerRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onMouseEnter={() => {
+            isHoveredRef.current = true;
+          }}
+          onMouseLeave={() => {
+            isHoveredRef.current = false;
+          }}
+          className={`relative mx-[3px] h-[400px] sm:h-[475px] md:h-[515px] flex items-center justify-center select-none touch-pan-y overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,black_10%,black_90%,transparent_100%)] ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab'
+          }`}
+        >
         {/* Cards Container — strictly 9 nearby cards rendered for 120 FPS zero-stutter glide */}
         <div className="relative w-full h-full flex items-center justify-center">
           {visibleSlots.map(({ index, art }) => {
@@ -440,7 +470,9 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
           })}
         </div>
 
-        {/* Navigation Buttons */}
+        </div>
+
+        {/* Navigation Buttons anchored neatly on the Left & Right Golden Thresholds */}
         <button
           type="button"
           onPointerDown={(e) => {
@@ -448,7 +480,7 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
           }}
           onClick={handlePrev}
           aria-label={currentLang === 'tr' ? 'Önceki eser' : 'Previous artwork'}
-          className="absolute left-1.5 sm:left-6 md:left-10 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white border border-stone-200 text-stone-900 flex items-center justify-center shadow-lg hover:shadow-xl transition-all z-[200] cursor-pointer hover:scale-110 active:scale-95 group"
+          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#161412]/90 hover:bg-[#161412] border border-[#C59B5F]/80 text-[#E3C289] flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all z-[200] cursor-pointer hover:scale-110 active:scale-95 group"
         >
           <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 group-hover:-translate-x-0.5 transition-transform" />
         </button>
@@ -459,7 +491,7 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
           }}
           onClick={handleNext}
           aria-label={currentLang === 'tr' ? 'Sonraki eser' : 'Next artwork'}
-          className="absolute right-1.5 sm:right-6 md:right-10 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white border border-stone-200 text-stone-900 flex items-center justify-center shadow-lg hover:shadow-xl transition-all z-[200] cursor-pointer hover:scale-110 active:scale-95 group"
+          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#161412]/90 hover:bg-[#161412] border border-[#C59B5F]/80 text-[#E3C289] flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all z-[200] cursor-pointer hover:scale-110 active:scale-95 group"
         >
           <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-0.5 transition-transform" />
         </button>
@@ -467,9 +499,9 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
 
       {/* Active Artwork Spotlight Preview Strip */}
       {activeArt && (
-        <div className="relative z-10 max-w-lg mx-auto mt-4 px-2 sm:px-4">
+        <div className="relative z-10 max-w-lg mx-auto mt-3 sm:mt-4 px-2 sm:px-4">
           {/* Compact Sliding Pagination Window + Counter */}
-          <div className="flex items-center justify-center gap-2 mb-3">
+          <div className="flex items-center justify-center gap-2 mb-1 lg:mb-3">
             <div className="flex items-center gap-1.5">
               {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
                 const targetIdx = ((activeIndex + offset) % count + count) % count;
@@ -496,8 +528,8 @@ export const PanoramicGalleryShowcase: React.FC<PanoramicGalleryShowcaseProps> =
             </span>
           </div>
 
-          {/* Quick Details Pill */}
-          <div className="px-3 sm:px-4 py-2 sm:py-2.5 bg-white/95 backdrop-blur-md border border-stone-200 rounded-full shadow-md flex items-center justify-between gap-2 text-xs transition-all hover:border-stone-400">
+          {/* Quick Details Pill — Desktop Only so mobile bottom navigation bar never overlaps! */}
+          <div className="hidden lg:flex px-4 py-2.5 bg-white/95 backdrop-blur-md border border-stone-200 rounded-full shadow-md items-center justify-between gap-2 text-xs transition-all hover:border-stone-400">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 pr-1 sm:pr-3">
               <img
                 src={activeArt.imageUrl}

@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Artwork, ArtworkCategory, ColorSwatch, User } from '../types';
 import { translations } from '../data/i18n';
 import { extractColorsFromImage } from '../utils/colorExtractor';
+import { enrichArtworkBilingual } from '../utils/artworkLocalization';
 import { X, Upload, Sparkles, Check, Image as ImageIcon, Sliders, ShieldCheck } from 'lucide-react';
 
 interface UploadModalProps {
@@ -24,10 +25,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [title, setTitle] = useState('');
-  const [artist, setArtist] = useState(currentUser.name || 'Henri Cartier-Bresson');
-  const [category, setCategory] = useState<Artwork['category']>('street');
-  const [year, setYear] = useState<number>(2025);
-  const [medium, setMedium] = useState('35mm Leica M, Baryta Gümüş Jelatin Baskı');
+  const [artist, setArtist] = useState(currentUser.name || '');
+  const [category, setCategory] = useState<Artwork['category']>('nevaart_exclusive');
+  const [year, setYear] = useState<number>(2026);
+  const [medium, setMedium] = useState('Tuval Üzerine Yağlıboya / Karma Teknik');
   const [story, setStory] = useState('');
   const [technical, setTechnical] = useState('');
   
@@ -156,50 +157,81 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       return;
     }
 
-    const accessionNumber = `ACC.2026.0${Math.floor(100 + Math.random() * 899)}`;
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Math.floor(Math.random() * 99);
+    const accessionNumber = `NVA.2026.${Math.floor(100 + Math.random() * 899)}`;
+    const slug =
+      'nevaart-' +
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') +
+      '-' +
+      Math.floor(10 + Math.random() * 89);
 
-    const newArtwork: Artwork = {
+    const dominantToneNames = extractedPalette
+      .slice(0, 3)
+      .map((c) => c.name.toLowerCase());
+
+    const newArtwork: Artwork = enrichArtworkBilingual({
       id: Date.now(),
       slug,
       accessionNumber,
-      title,
-      artist,
-      artistBioTr: `${artist}, görsel sanatlar tarihine geçmiş ve NEVAART küresel kürasyon arşivinde yer alan usta bir yaratıcıdır.`,
-      artistBioEn: `${artist} is a recognized master whose works are preserved in the NEVAART global curation encyclopedia.`,
+      title: title.trim(),
+      artist: artist.trim(),
+      artistBioTr: `${artist.trim()}, NevaArt'a Özel bağımsız sanatçı seçkisinde yer alan özgün bir üreticidir.`,
+      artistBioEn: `${artist.trim()} is an independent artist featured in the NevaArt Exclusive original collection.`,
       category,
-      year,
-      mediumTr: medium,
-      mediumEn: medium,
+      originTr: "NevaArt'a Özel",
+      originEn: 'NevaArt Exclusive',
+      region: 'nevaart',
+      sourceMuseum: 'nevaart',
+      isNevaArtExclusive: true,
+      year: year || 2026,
+      mediumTr: medium.trim(),
+      mediumEn: medium.trim(),
       dimensions: detectedDimensions,
-      resolution: 'Archival Fine Art Scan (300 DPI)',
-      storyTr: story,
-      storyEn: story,
-      technicalDetailsTr: technical,
-      technicalDetailsEn: technical,
+      resolution: 'NevaArt Original Archival Master (300 DPI)',
+      storyTr: story.trim(),
+      storyEn: story.trim(),
+      technicalDetailsTr:
+        technical.trim() || `${medium.trim()} · Envanter: ${accessionNumber} · NevaArt'a Özel Bağımsız Yayın.`,
+      technicalDetailsEn:
+        technical.trim() || `${medium.trim()} · Accession: ${accessionNumber} · NevaArt Exclusive Publication.`,
       imageUrl: watermarkedImage,
       colorPalette: extractedPalette.length > 0 ? extractedPalette : [
-        { hex: '#1C1917', percentage: 40, name: 'Derin Kömür Siyahı' },
-        { hex: '#8C8A85', percentage: 30, name: 'Doğal Gri' },
-        { hex: '#FAF8F5', percentage: 30, name: 'Sıcak Alabaster' }
+        { hex: '#F3E9D8', percentage: 45, name: 'Sıcak Krem & Alabaster', rgb: [243, 233, 216] },
+        { hex: '#C59B5F', percentage: 30, name: 'Şampanya Altın', rgb: [197, 155, 95] },
+        { hex: '#1C1917', percentage: 25, name: 'Derin Kömür Siyahı', rgb: [28, 25, 23] }
       ],
       harmonyMoodTr: harmonyDiagnosed,
-      harmonyMoodEn: 'Algorithmic tonal equilibrium verified via pixel analysis.',
-      views: 12,
-      likes: 4,
+      harmonyMoodEn: 'Algorithmic tonal equilibrium verified via live pixel analysis.',
+      views: 1,
+      likes: 0,
       isCuratorPick: currentUser.role === 'curator',
       exhibitionLocation: {
-        city: 'İstanbul',
-        venue: 'NEVAART Kürasyon ve Arşiv Pavyonu',
+        city: 'NevaArt',
+        venue: "NevaArt'a Özel Dijital Koleksiyonu",
         lat: 41.0256,
         lng: 28.9839
       },
-      tags: [category, 'yeni eser', 'orijinal kürasyon'],
+      tags: [
+        category,
+        'nevaart',
+        "nevaart'a özel",
+        'nevaart exclusive',
+        artist.trim().toLowerCase(),
+        String(year || 2026),
+        ...dominantToneNames,
+      ],
+      audioGuide: {
+        duration: '02:00',
+        narrator: 'NEVAART Kürasyon Rehberi',
+        summary: `${artist.trim()} (${year || 2026}) — ${title.trim()}`,
+      },
       printOptions: [
         { size: '50 × 70 cm Arşiv Baskısı', paperType: 'Hahnemühle Photo Rag 308 gsm', priceTl: 5900, priceEur: 160, editionTotal: 50, editionRemaining: 15 },
         { size: '70 × 100 cm Master Format', paperType: 'Canson Infinity Arches 310 gsm', priceTl: 9800, priceEur: 265, editionTotal: 25, editionRemaining: 6 }
       ]
-    };
+    });
 
     onArtworkUploaded(newArtwork);
     onClose();
@@ -229,6 +261,21 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         <canvas ref={canvasRef} className="hidden" />
 
         <div className="p-6 md:p-8">
+          {/* NevaArt Exclusive Publication Info Banner */}
+          <div className="mb-5 p-3.5 rounded-xl bg-[#161412] border border-[#C59B5F]/60 text-[#FAF6EE] flex items-start gap-3 shadow-xs">
+            <span className="mt-0.5 text-[#E3C289] text-base leading-none">✦</span>
+            <div className="text-xs leading-relaxed">
+              <p className="font-semibold text-[#E3C289]">
+                {currentLang === 'tr' ? "NevaArt'a Özel Orijinal Yayın" : 'NevaArt Exclusive Publication'}
+              </p>
+              <p className="text-stone-300 mt-0.5 text-[11px]">
+                {currentLang === 'tr'
+                  ? 'Yayınlanan eserler ana ekranda ve koleksiyonda özel siyah-altın kart tasarımıyla öne çıkar; otomatik olarak "NevaArt\'a Özel" kategorisine, seçtiğiniz sanat disiplinine, yıl cetveline (örn. 2026), gerçek piksel renk filtresine, sanatçı dizinine ve izlenme/beğeni sıralamasına dahil edilir.'
+                  : 'Published works appear with our signature obsidian-gold card design and are automatically indexed under "NevaArt Exclusive", your chosen discipline, timeline year, live pixel color filter, artist directory, and view/like rankings.'}
+              </p>
+            </div>
+          </div>
+
           {/* Quick Real Masterpiece Presets */}
           <div className="mb-6 p-3 bg-stone-100/80 border border-stone-200 rounded text-xs flex flex-wrap items-center justify-between gap-2">
             <span className="text-stone-700 font-semibold">⚡ Hızlı Test İçin Gerçek Başyapıt Yükle:</span>

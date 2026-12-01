@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Post-Impressionist / Van Gogh Starry Impasto Avatar -->
+  <defs>
+    <radialGradient id="vg-sky" cx="50%" cy="40%" r="68%">
+      <stop offset="0%" stop-color="#1D3E6E"/>
+      <stop offset="65%" stop-color="#112445"/>
+      <stop offset="100%" stop-color="#0B1529"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#vg-sky)"/>
+  <!-- Swirling Starry Brushstrokes -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M-10 80 C40 35 90 115 150 70 C195 36 225 65 266 48" stroke="#3B74B5" stroke-width="10" stroke-dasharray="18 10"/>
+    <path d="M-8 102 C48 64 98 134 158 92 C202 62 232 88 266 74" stroke="#E8C15A" stroke-width="6" stroke-dasharray="14 12" opacity="0.85"/>
+    <path d="M12 146 C62 118 110 168 170 132 C210 108 238 128 262 118" stroke="#5A96CE" stroke-width="7" stroke-dasharray="16 10" opacity="0.7"/>
+    <!-- Radiant Star Halos -->
+    <circle cx="56" cy="56" r="24" stroke="#F4D372" stroke-width="5" stroke-dasharray="10 8" opacity="0.85"/>
+    <circle cx="56" cy="56" r="11" fill="#FCE594"/>
+    <circle cx="204" cy="58" r="28" stroke="#E5B24C" stroke-width="6" stroke-dasharray="12 8" opacity="0.9"/>
+    <circle cx="204" cy="58" r="14" fill="#FBE18A"/>
+  </g>
+  <!-- Painterly Silhouette with Golden Rim Light -->
+  <path d="M44 256 C52 204 82 178 128 178 C174 178 204 204 212 256 Z" fill="#172A45" stroke="#E5B952" stroke-width="3.5"/>
+  <path d="M84 256 C94 218 110 202 128 202 C146 202 162 218 172 256 Z" fill="#2A4D77" stroke="#F3D078" stroke-width="2.5" stroke-dasharray="10 6"/>
+  <ellipse cx="128" cy="116" rx="42" ry="50" fill="#E8C998" stroke="#C58E38" stroke-width="3.5"/>
+  <!-- Impasto Hair & Hat -->
+  <path d="M82 112 C78 68 104 48 130 50 C162 52 178 78 174 114 C164 88 150 74 128 74 C104 74 90 90 82 112 Z" fill="#C46B2B" stroke="#E8B44C" stroke-width="3" stroke-dasharray="10 5"/>
+  <path d="M98 116 Q108 110 117 116" stroke="#18273E" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M139 116 Q148 110 158 116" stroke="#18273E" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M100 144 C112 166 144 166 156 144" fill="#B95F28" opacity="0.88"/>
+</svg>

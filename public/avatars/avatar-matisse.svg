@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Matisse / Modernist Paper Cut-Out Minimalist Portrait -->
+  <rect width="256" height="256" fill="#FAF4E8"/>
+  <!-- Bold Cut-Out Organic Shapes -->
+  <path d="M14 48 C58 14 114 24 122 74 C128 114 78 134 36 126 C8 120 -6 66 14 48 Z" fill="#1D549F"/>
+  <path d="M156 18 C210 10 248 56 238 112 C228 162 174 166 150 124 C130 88 124 24 156 18 Z" fill="#D94B38"/>
+  <path d="M24 168 C68 154 112 182 118 256 L18 256 Z" fill="#E3AD3E"/>
+  <path d="M150 176 C192 162 234 188 244 256 L138 256 Z" fill="#2A6B53"/>
+  <!-- Continuous One-Line Fine-Art Ink Portrait (Matisse / Picasso Line Drawing) -->
+  <path d="M84 238 C86 196 102 182 112 174 C92 162 84 134 86 106 C88 70 112 52 136 54 C162 56 176 80 172 114 C169 142 154 166 138 174 C150 184 168 198 172 238" fill="none" stroke="#141416" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 108 C108 100 118 102 124 110 C124 122 120 134 132 136" fill="none" stroke="#141416" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M140 108 C148 102 156 102 162 108" fill="none" stroke="#141416" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="110" cy="112" r="3.5" fill="#141416"/>
+  <circle cx="151" cy="112" r="3.5" fill="#141416"/>
+  <path d="M116 150 C124 157 136 157 144 150" fill="none" stroke="#141416" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

@@ -1,7 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { initialArtworks, initialCategories, initialReviews } from './data/mockArtworks';
 import { Artwork, CuratorReview, User, UserRole } from './types';
-import { enrichArtworkBilingual } from './utils/artworkLocalization';
+import {
+  fetchLiveMuseumArtworks,
+  fetchLiveCatalogTotals,
+  LiveMuseumQuery,
+  LiveCatalogTelemetry,
+  DEFAULT_LIVE_CATALOG_TELEMETRY,
+  createDedupeIndex,
+  isDuplicateAndRegister,
+} from './services/liveMuseumApi';
+import { extractColorsFromImage } from './utils/colorExtractor';
+import { isNevaArtExclusiveArtwork } from './utils/artworkOrigin';
+import { loadUserAvatar, saveUserAvatar } from './data/profileAvatars';
 import {
   purgeLegacyLocalAuthStorage,
   evaluatePasswordStrength,
@@ -50,16 +61,72 @@ const GUEST_USER: User = {
   joinedDate: '2026-01-01',
 };
 
+const NEVAART_EXCLUSIVE_STORAGE_KEY = 'nevaart_exclusive_artworks_v1';
+
+function loadInitialArtworksWithExclusive(): Artwork[] {
+  try {
+    const raw = localStorage.getItem(NEVAART_EXCLUSIVE_STORAGE_KEY);
+    if (!raw) return initialArtworks;
+    const saved: Artwork[] = JSON.parse(raw);
+    if (!Array.isArray(saved) || saved.length === 0) return initialArtworks;
+    const normalized = saved.map((art) => ({
+      ...art,
+      isNevaArtExclusive: true,
+      sourceMuseum: 'nevaart' as const,
+      originTr: art.originTr || "NevaArt'a Özel",
+      originEn: art.originEn || 'NevaArt Exclusive',
+      region: 'nevaart' as const,
+    }));
+    const existingIds = new Set(initialArtworks.map((a) => a.id));
+    const uniqueSaved = normalized.filter((a) => !existingIds.has(a.id));
+    return [...uniqueSaved, ...initialArtworks];
+  } catch {
+    return initialArtworks;
+  }
+}
+
 export default function App() {
   const [currentLang, setCurrentLang] = useState<'tr' | 'en'>('tr');
   const [activePage, setActivePage] = useState<ActivePage>('home');
-  const [artworks, setArtworks] = useState<Artwork[]>(initialArtworks);
+  const [artworks, setArtworks] = useState<Artwork[]>(loadInitialArtworksWithExclusive);
   const [categories] = useState(initialCategories);
   const [reviews, setReviews] = useState<CuratorReview[]>(initialReviews);
+
+  // NevaArt'a Özel yayınlanan eserleri ve güncel izlenme/beğeni sayılarını tarayıcıda koru
+  useEffect(() => {
+    try {
+      const exclusives = artworks.filter((a) => isNevaArtExclusiveArtwork(a));
+      localStorage.setItem(NEVAART_EXCLUSIVE_STORAGE_KEY, JSON.stringify(exclusives));
+    } catch { }
+  }, [artworks]);
 
   // Yalnızca RAM içi hesap listesi (localStorage'a ASLA hesap/oturum/şifre yazılmaz!)
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentUser?.email) {
+      setUserAvatarUrl(loadUserAvatar(currentUser.email));
+    } else {
+      setUserAvatarUrl(null);
+    }
+  }, [currentUser?.email]);
+
+  const handleUpdateUserAvatar = (nextUrl: string | null) => {
+    if (!currentUser?.email) return;
+    saveUserAvatar(currentUser.email, nextUrl);
+    setUserAvatarUrl(nextUrl);
+    showToast(
+      currentLang === 'tr'
+        ? nextUrl
+          ? '🎨 Profil avatarınız güncellendi!'
+          : 'Profil avatarı baş harf görünümüne sıfırlandı.'
+        : nextUrl
+          ? '🎨 Profile avatar updated!'
+          : 'Profile avatar reset to initials.'
+    );
+  };
 
   // Başlangıçta eski tarayıcılarda kalan hassas localStorage kimlik anahtarlarını temizle
   // ve %100 Firebase Authentication oturum dinleyicisini başlat
@@ -112,6 +179,8 @@ export default function App() {
   });
 
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
+  const [previousArtwork, setPreviousArtwork] = useState<Artwork | null>(null);
+  const [rimAiOpenSignal, setRimAiOpenSignal] = useState(0);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -151,6 +220,21 @@ export default function App() {
 
   const [museumApiSkip, setMuseumApiSkip] = useState(55);
   const [isLoadingMoreMuseum, setIsLoadingMoreMuseum] = useState(false);
+  const [liveCatalogTelemetry, setLiveCatalogTelemetry] = useState<LiveCatalogTelemetry>(
+    DEFAULT_LIVE_CATALOG_TELEMETRY
+  );
+  const artworksRef = useRef<Artwork[]>(artworks);
+  const isFetchingLiveRef = useRef(false);
+  const hasAutoBootedLiveRef = useRef(false);
+
+  useEffect(() => {
+    artworksRef.current = artworks;
+  }, [artworks]);
+
+  const localAndExclusiveCount = artworks.filter(
+    (a) => !a.sourceMuseum || a.sourceMuseum === 'local' || a.sourceMuseum === 'nevaart'
+  ).length;
+  const totalCatalogCount = liveCatalogTelemetry.indexedTotal + localAndExclusiveCount;
 
   const showToast = (msg: string) => {
     setNotification(msg);
@@ -198,12 +282,11 @@ export default function App() {
     clearFailedLoginAttempts();
     setCurrentUser(fbRes.user);
     showToast(
-      `Hoş geldiniz, ${fbRes.user.name}! (${
-        fbRes.user.role === 'curator'
-          ? 'Baş Küratör'
-          : fbRes.user.role === 'member'
-            ? 'Kayıtlı Sanatçı'
-            : 'Ziyaretçi'
+      `Hoş geldiniz, ${fbRes.user.name}! (${fbRes.user.role === 'curator'
+        ? 'Baş Küratör'
+        : fbRes.user.role === 'member'
+          ? 'Kayıtlı Sanatçı'
+          : 'Ziyaretçi'
       })`
     );
     return { ok: true, message: fbRes.message };
@@ -337,37 +420,55 @@ export default function App() {
     setPendingSubmissions(next);
     try {
       localStorage.setItem('nevaart_pending_artworks', JSON.stringify(next));
-    } catch {}
+    } catch { }
   };
 
   const handleArtworkUploaded = (newArtwork: Artwork) => {
+    const exclusiveArtwork: Artwork = {
+      ...newArtwork,
+      isNevaArtExclusive: true,
+      sourceMuseum: 'nevaart',
+      originTr: newArtwork.originTr || "NevaArt'a Özel",
+      originEn: newArtwork.originEn || 'NevaArt Exclusive',
+      region: 'nevaart',
+    };
+
     if (currentUser?.role === 'curator') {
-      // Baş Küratör doğrudan yayınlayabilir
-      setArtworks((prev) => [{ ...newArtwork, views: 0, likes: 0, isCuratorPick: true }, ...prev]);
-      setSelectedArtwork(newArtwork);
-      showToast(`"${newArtwork.title}" Küratör yetkisiyle doğrudan müzede yayınlandı!`);
+      // Baş Küratör doğrudan NevaArt'a Özel olarak yayınlayabilir
+      const published = { ...exclusiveArtwork, views: Math.max(1, exclusiveArtwork.views || 1), likes: exclusiveArtwork.likes || 0, isCuratorPick: true };
+      setArtworks((prev) => [published, ...prev]);
+      setSelectedArtwork(published);
+      showToast(`✦ "${published.title}" NevaArt'a Özel kategorisinde doğrudan yayınlandı!`);
       return;
     }
 
     // Ziyaretçi ve Sanatçı gönderimleri KÜRATÖR ONAY KUYRUĞUNA düşer!
     const submission: PendingSubmission = {
       id: Date.now(),
-      artwork: { ...newArtwork, views: 0, likes: 0, isCuratorPick: false },
+      artwork: { ...exclusiveArtwork, views: 0, likes: 0, isCuratorPick: false },
       submittedByEmail: currentUser?.email || 'bilinmiyor',
       submittedByName: currentUser?.name || 'Üye',
       submittedAt: new Date().toLocaleDateString('tr-TR'),
     };
     savePending([submission, ...pendingSubmissions]);
-    showToast(`"${newArtwork.title}" küratör onayına gönderildi! Yetkili onayladıktan sonra müzede yayınlanacaktır.`);
+    showToast(`✦ "${exclusiveArtwork.title}" NevaArt'a Özel küratör onayına gönderildi! Onaylandığında yayınlanacaktır.`);
   };
 
   const handleApproveSubmission = (submissionId: number) => {
     if (currentUser?.role !== 'curator') return;
     const target = pendingSubmissions.find((s) => s.id === submissionId);
     if (!target) return;
-    setArtworks((prev) => [target.artwork, ...prev]);
+    const approvedExclusive: Artwork = {
+      ...target.artwork,
+      isNevaArtExclusive: true,
+      sourceMuseum: 'nevaart',
+      originTr: target.artwork.originTr || "NevaArt'a Özel",
+      originEn: target.artwork.originEn || 'NevaArt Exclusive',
+      region: 'nevaart',
+    };
+    setArtworks((prev) => [approvedExclusive, ...prev]);
     savePending(pendingSubmissions.filter((s) => s.id !== submissionId));
-    showToast(`✓ "${target.artwork.title}" onaylandı ve müzede yayınlandı!`);
+    showToast(`✦ "${approvedExclusive.title}" onaylandı ve NevaArt'a Özel olarak yayınlandı!`);
   };
 
   const handleRejectSubmission = (submissionId: number) => {
@@ -397,7 +498,12 @@ export default function App() {
     setArtworks((prev) =>
       prev.map((item) => (item.id === art.id ? { ...item, views: item.views + 1 } : item))
     );
-    setSelectedArtwork({ ...art, views: art.views + 1 });
+    setSelectedArtwork((prevSelected) => {
+      if (prevSelected && prevSelected.id !== art.id) {
+        setPreviousArtwork(prevSelected);
+      }
+      return { ...art, views: art.views + 1 };
+    });
   };
 
   const handleLikeArtwork = (id: number) => {
@@ -406,7 +512,7 @@ export default function App() {
       const updated = isAlreadyLiked ? prev.filter((item) => item !== id) : [...prev, id];
       try {
         localStorage.setItem('nevaart_liked_ids', JSON.stringify(updated));
-      } catch {}
+      } catch { }
       setArtworks((artworksPrev) =>
         artworksPrev.map((art) =>
           art.id === id ? { ...art, likes: isAlreadyLiked ? Math.max(0, art.likes - 1) : art.likes + 1 } : art
@@ -423,7 +529,7 @@ export default function App() {
       const next = exists ? prev.filter((x) => x !== id) : [...prev, id];
       try {
         localStorage.setItem('nevaart_liked_quote_ids', JSON.stringify(next));
-      } catch {}
+      } catch { }
       showToast(exists ? 'Söz favorilerden çıkarıldı.' : '❤️ Söz favorilerinize kaydedildi!');
       return next;
     });
@@ -439,82 +545,161 @@ export default function App() {
     showToast('Değerlendirmeniz kaydedildi.');
   };
 
-  const handleLoadMoreFromMuseum = async (searchTerm?: string) => {
-    if (isLoadingMoreMuseum) return;
-    setIsLoadingMoreMuseum(true);
-    try {
-      const qParam = searchTerm && searchTerm.trim() ? `&q=${encodeURIComponent(searchTerm.trim())}` : '';
-      const skipParam = searchTerm && searchTerm.trim() ? 0 : museumApiSkip;
-      const url = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&type=Painting&limit=20&skip=${skipParam}${qParam}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('API erişim hatası');
-      const data = await res.json();
-      const items = (data.data || []).filter((x: any) => x.images?.web?.url && x.title);
+  const liveOffsetByKeyRef = useRef<Record<string, number>>({});
 
-      const existingAcc = new Set(artworks.map((a) => a.accessionNumber));
-      const cats: Artwork['category'][] = ['illustration', 'street', 'digital', 'architecture', 'concept'];
-      let nextId = artworks.reduce((m, a) => Math.max(m, a.id), 0) + 1;
-
-      const newWorks: Artwork[] = [];
-      for (const item of items) {
-        const acc = item.accession_number || `CMA.${item.id}`;
-        if (existingAcc.has(acc)) continue;
-        existingAcc.add(acc);
-        const artist = item.creators?.[0]?.description?.replace(/\s*\(.*?\)\s*/g, '').trim() || 'Müze Ustası';
-        const year = parseInt(item.creation_date_latest || item.creation_date_earliest || '1850', 10) || 1850;
-        const cleanRawDesc = (item.wall_description || item.description || '').replace(/<[^>]+>/g, '').trim();
-        newWorks.push(enrichArtworkBilingual({
-          id: nextId++,
-          slug: `cma-${item.id}`,
-          accessionNumber: acc,
-          title: item.title,
-          artist,
-          artistBioTr: item.creators?.[0]?.description || `${artist}, Cleveland Museum of Art Koleksiyonu`,
-          artistBioEn: item.creators?.[0]?.description || artist,
-          category: cats[nextId % cats.length],
-          year,
-          mediumTr: `${item.technique || 'Oil on canvas'} (Cleveland Museum of Art)`,
-          mediumEn: `${item.technique || 'Oil on canvas'} (Cleveland Museum of Art)`,
-          dimensions: item.measurements || 'Müze Arşiv Ebatı',
-          resolution: 'Cleveland Museum of Art Open Access CC0',
-          storyTr: cleanRawDesc || `${artist} tarafından ${item.creation_date || year} döneminde üretilen orijinal müze eseri.`,
-          storyEn: cleanRawDesc || `Original CC0 museum artwork created by ${artist} around ${item.creation_date || year}.`,
-          technicalDetailsTr: `${item.technique || 'Oil on canvas'} · Envanter: ${acc} · Bölüm: ${item.department || 'Paintings'} (CC0 Açık Erişim).`,
-          technicalDetailsEn: `${item.technique || 'Oil on canvas'} · Accession: ${acc} · Department: ${item.department || 'Paintings'} (CC0 Open Access).`,
-          imageUrl: item.images.web.url,
-          colorPalette: [
-            { hex: '#2C3A44', percentage: 35, name: 'Müze Derin Tonu', rgb: [44, 58, 68] },
-            { hex: '#8C7A6B', percentage: 35, name: 'Klasik Toprak', rgb: [140, 122, 107] },
-            { hex: '#E8E2D9', percentage: 30, name: 'Tuval Alabaster', rgb: [232, 226, 217] }
-          ],
-          harmonyMoodTr: 'Canlı müze API piksel analizine hazır klasik tonal denge.',
-          harmonyMoodEn: 'Authentic tonal balance ready for live pixel extraction.',
-          views: 0,
-          likes: 0,
-          isCuratorPick: false,
-          exhibitionLocation: {
-            city: 'Cleveland',
-            venue: `The Cleveland Museum of Art · ${item.department || 'Paintings'}`,
-            lat: 41.509,
-            lng: -81.6117
-          },
-          tags: [artist.toLowerCase(), 'cleveland museum', 'open access cc0', String(year)]
-        }));
+  const extractLiveColorsInBackground = (newWorks: Artwork[]) => {
+    const batchSize = 4;
+    (async () => {
+      for (let i = 0; i < newWorks.length; i += batchSize) {
+        const chunk = newWorks.slice(i, i + batchSize);
+        const updates = await Promise.all(
+          chunk.map(async (work) => {
+            try {
+              const extracted = await extractColorsFromImage(work.imageUrl, work.colorPalette);
+              return extracted && extracted.palette.length > 0
+                ? { id: work.id, palette: extracted.palette }
+                : null;
+            } catch {
+              return null;
+            }
+          })
+        );
+        const validMap = new Map<number, Artwork['colorPalette']>();
+        for (const u of updates) {
+          if (u && u.palette.length > 0) {
+            validMap.set(u.id, u.palette);
+          }
+        }
+        if (validMap.size > 0) {
+          setArtworks((prev) =>
+            prev.map((a) => (validMap.has(a.id) ? { ...a, colorPalette: validMap.get(a.id)! } : a))
+          );
+          setSelectedArtwork((prev) =>
+            prev && validMap.has(prev.id) ? { ...prev, colorPalette: validMap.get(prev.id)! } : prev
+          );
+        }
       }
+    })();
+  };
 
-      if (newWorks.length > 0) {
-        setArtworks((prev) => [...prev, ...newWorks]);
-        if (!searchTerm) setMuseumApiSkip((s) => s + 20);
-        showToast(`🏛️ Müze API'sinden ${newWorks.length} gerçek eser daha eklendi! (Toplam: ${artworks.length + newWorks.length})`);
+  const handleLoadMoreFromMuseum = async (
+    queryOrTerm?: string | LiveMuseumQuery,
+    options?: { silent?: boolean }
+  ): Promise<number> => {
+    if (isFetchingLiveRef.current) return 0;
+    isFetchingLiveRef.current = true;
+    setIsLoadingMoreMuseum(true);
+    const silent = Boolean(options?.silent);
+    try {
+      const normalizedQuery: LiveMuseumQuery =
+        typeof queryOrTerm === 'string'
+          ? { searchTerm: queryOrTerm, source: 'all' }
+          : { source: 'all', ...(queryOrTerm || {}) };
+
+      const queryKey = JSON.stringify({
+        source: normalizedQuery.source || 'all',
+        q: (normalizedQuery.searchTerm || '').trim().toLowerCase(),
+        yr: normalizedQuery.yearRange || [1400, 2026],
+        cf: normalizedQuery.colorFamily || 'all',
+        hex: normalizedQuery.colorFamily === 'custom' ? normalizedQuery.customHex || '' : '',
+      });
+      const currentOffset = normalizedQuery.pageOffset ?? (liveOffsetByKeyRef.current[queryKey] || 0);
+
+      const result = await fetchLiveMuseumArtworks(
+        {
+          ...normalizedQuery,
+          pageOffset: currentOffset,
+        },
+        artworksRef.current
+      );
+
+      let actuallyAdded: Artwork[] = [];
+      let totalAfterMerge = artworksRef.current.length;
+
+      if (result.artworks.length > 0) {
+        // Atomic functional deduplication guard so concurrent fetches can never insert duplicates
+        const addedLocal: Artwork[] = [];
+        setArtworks((prev) => {
+          const dedupeIndex = createDedupeIndex(prev);
+          const fresh: Artwork[] = [];
+          for (const candidate of result.artworks) {
+            if (!isDuplicateAndRegister(candidate, dedupeIndex)) {
+              fresh.push(candidate);
+            }
+          }
+          addedLocal.push(...fresh);
+          totalAfterMerge = prev.length + fresh.length;
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
+        actuallyAdded = addedLocal.length > 0 ? addedLocal : result.artworks;
+        liveOffsetByKeyRef.current[queryKey] = currentOffset + 12;
+        setMuseumApiSkip((s) => s + 12);
+
+        // Run authentic Canvas pixel color extraction in the background for newly fetched artworks
+        extractLiveColorsInBackground(actuallyAdded);
+
+        setLiveCatalogTelemetry((prev) => ({
+          ...prev,
+          isLiveConnected: true,
+          syncedAt: new Date().toISOString(),
+        }));
+
+        if (!silent) {
+          const sourceParts: string[] = [];
+          if (result.fetchedBySource.aic > 0) sourceParts.push(`Chicago: ${result.fetchedBySource.aic}`);
+          if (result.fetchedBySource.cma > 0) sourceParts.push(`Cleveland: ${result.fetchedBySource.cma}`);
+          if (result.fetchedBySource.vam > 0) sourceParts.push(`V&A Londra: ${result.fetchedBySource.vam}`);
+          if (result.fetchedBySource.met > 0) sourceParts.push(`The Met: ${result.fetchedBySource.met}`);
+          const breakdown = sourceParts.length ? ` (${sourceParts.join(' · ')})` : '';
+
+          showToast(
+            currentLang === 'tr'
+              ? `🏛️ Canlı 500.000 İndeksten +${actuallyAdded.length} benzersiz eser aktarıldı${breakdown}. Yüklü: ${totalAfterMerge}`
+              : `🏛️ Streamed +${actuallyAdded.length} unique works from the 500,000 live index${breakdown}. Loaded: ${totalAfterMerge}`
+          );
+        }
+        return actuallyAdded.length;
       } else {
-        showToast('Bu aramada yeni eser bulunamadı.');
+        if (!silent) {
+          showToast(
+            currentLang === 'tr'
+              ? result.errors.length
+                ? `Müze API yanıtı kısmi/boş kaldı. Farklı bir terim veya aralık deneyin.`
+                : `Bu filtrelerde eklenebilecek yeni benzersiz eser bulunamadı (mevcutlar tekrarlanmadı).`
+              : `No additional unique artworks found for these filters (duplicates automatically excluded).`
+          );
+        }
+        return 0;
       }
     } catch {
-      showToast('Müze API bağlantısı geçici olarak yanıt vermedi.');
+      if (!silent) {
+        showToast(
+          currentLang === 'tr'
+            ? 'Canlı Müze API bağlantısı geçici olarak yanıt vermedi.'
+            : 'Live Museum API connection temporarily unavailable.'
+        );
+      }
+      return 0;
     } finally {
+      isFetchingLiveRef.current = false;
       setIsLoadingMoreMuseum(false);
     }
   };
+
+  // Site açılır açılmaz 500.000 canlı müze indeksini doğrula ve ilk canlı eser akışını otomatik başlat
+  // (GitHub deposuna 0 KB yük; tarayıcıya yalnızca hafif dilimler akar!)
+  useEffect(() => {
+    if (hasAutoBootedLiveRef.current) return;
+    hasAutoBootedLiveRef.current = true;
+
+    fetchLiveCatalogTotals()
+      .then((telemetry) => setLiveCatalogTelemetry(telemetry))
+      .catch(() => { });
+
+    // İlk canlı eser akışını arka planda sessizce başlat
+    handleLoadMoreFromMuseum({ source: 'all', limitPerMuseum: 7 }, { silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#111111] selection:bg-black selection:text-white">
@@ -552,6 +737,7 @@ export default function App() {
         onOpenSearch={() => setIsSearchOpen(true)}
         favoritesCount={likedIds.length + likedQuoteIds.length}
         pendingCount={pendingSubmissions.length}
+        avatarUrl={userAvatarUrl}
       />
 
       <main className={`flex-1 ${activePage === 'home' ? '' : 'pt-20 sm:pt-24'}`}>
@@ -574,6 +760,8 @@ export default function App() {
             onLoadMoreFromMuseum={handleLoadMoreFromMuseum}
             isLoadingMoreMuseum={isLoadingMoreMuseum}
             initialSearchQuery={collectionSearchQuery}
+            liveCatalogTelemetry={liveCatalogTelemetry}
+            totalCatalogCount={totalCatalogCount}
           />
         ) : activePage === 'favorites' ? (
           <FavoritesPage
@@ -604,6 +792,8 @@ export default function App() {
             onRestoreCuratorRole={handleRestoreCuratorRole}
             onOpenAdminPanel={() => navigateTo('admin')}
             onOpenFavorites={() => navigateTo('favorites')}
+            avatarUrl={userAvatarUrl}
+            onUpdateAvatar={handleUpdateUserAvatar}
           />
         ) : activePage === 'admin' ? (
           <CuratorAdminPage
@@ -658,8 +848,8 @@ export default function App() {
                   className="px-6 py-3 bg-black hover:bg-stone-800 text-white text-xs font-semibold uppercase tracking-wider rounded-full transition-all cursor-pointer shadow-sm whitespace-nowrap self-start md:self-auto"
                 >
                   {currentLang === 'tr'
-                    ? `Tüm ${artworks.length} Eseri & Renk Filtresini Aç →`
-                    : `Explore All ${artworks.length} Works & Colors →`}
+                    ? `Tüm ${totalCatalogCount.toLocaleString('tr-TR')} Eseri & Renk Filtresini Aç →`
+                    : `Explore All ${totalCatalogCount.toLocaleString('en-US')} Works & Colors →`}
                 </button>
               </div>
 
@@ -672,6 +862,10 @@ export default function App() {
                 onLikeArtwork={handleLikeArtwork}
                 likedIds={likedIds}
                 hideHeader={true}
+                onLoadMoreFromMuseum={handleLoadMoreFromMuseum}
+                isLoadingMoreMuseum={isLoadingMoreMuseum}
+                totalCatalogCount={totalCatalogCount}
+                liveCatalogTelemetry={liveCatalogTelemetry}
               />
             </section>
 
@@ -692,6 +886,7 @@ export default function App() {
               artworks={artworks}
               categories={categories}
               currentLang={currentLang}
+              liveCatalogTelemetry={liveCatalogTelemetry}
             />
           </>
         )}
@@ -719,6 +914,7 @@ export default function App() {
           onClose={() => setSelectedArtwork(null)}
           onSelectArtwork={handleSelectArtwork}
           onAddReview={handleAddReview}
+          onAskRimAI={() => setRimAiOpenSignal((s) => s + 1)}
         />
       )}
 
@@ -746,6 +942,9 @@ export default function App() {
             navigateTo('collection');
             setIsSearchOpen(false);
           }}
+          onSearchLiveMuseums={handleLoadMoreFromMuseum}
+          isLoadingLive={isLoadingMoreMuseum}
+          totalCatalogCount={totalCatalogCount}
         />
       )}
 
@@ -764,12 +963,29 @@ export default function App() {
         />
       )}
 
-      <RimAIBot currentLang={currentLang} artworksCount={artworks.length} />
+      <RimAIBot
+        currentLang={currentLang}
+        artworks={artworks}
+        activePage={activePage}
+        selectedArtwork={selectedArtwork}
+        previousArtwork={previousArtwork}
+        likedIds={likedIds}
+        isMapOpen={isMapOpen}
+        isSearchOpen={isSearchOpen}
+        isUploadOpen={isUploadOpen}
+        openSignal={rimAiOpenSignal}
+        onSelectArtwork={handleSelectArtwork}
+        onNavigate={navigateTo}
+        onOpenMap={() => setIsMapOpen(true)}
+        onOpenUpload={handleRequestUpload}
+      />
 
       {isMapOpen && (
         <ExhibitionMapModal
           currentLang={currentLang}
           onClose={() => setIsMapOpen(false)}
+          artworks={artworks}
+          onLoadMoreFromMuseum={handleLoadMoreFromMuseum}
         />
       )}
     </div>

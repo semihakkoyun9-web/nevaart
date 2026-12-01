@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Classical Anatolian Tezhip & Gold Illumination Avatar -->
+  <defs>
+    <radialGradient id="tz-bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#1E3B5C"/>
+      <stop offset="70%" stop-color="#122338"/>
+      <stop offset="100%" stop-color="#0B1421"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#tz-bg)"/>
+  <!-- Illuminated 8-Point Gold Shamsa Star -->
+  <g transform="translate(128 128)" opacity="0.9">
+    <rect x="-78" y="-78" width="156" height="156" rx="14" fill="none" stroke="#C59B5F" stroke-width="2.5"/>
+    <rect x="-78" y="-78" width="156" height="156" rx="14" fill="none" stroke="#E3C289" stroke-width="2.5" transform="rotate(45)"/>
+    <circle r="92" fill="none" stroke="#C59B5F" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+  <!-- Crimson & Gold Tulip Arch -->
+  <path d="M58 256 L58 134 C58 76 128 44 128 44 C128 44 198 76 198 134 L198 256 Z" fill="#182C45" stroke="#E3C289" stroke-width="3"/>
+  <!-- Stylized Classical Silhouette & Tulip Crest -->
+  <path d="M74 256 C80 212 100 190 128 190 C156 190 176 212 182 256 Z" fill="#8C2621" stroke="#E3C289" stroke-width="2.5"/>
+  <ellipse cx="128" cy="134" rx="34" ry="42" fill="#F3E2C6" stroke="#C59B5F" stroke-width="2.5"/>
+  <!-- Stylized Gold Crown / Tulip Motif -->
+  <path d="M128 66 C138 80 144 92 140 104 C134 98 128 96 128 96 C128 96 122 98 116 104 C112 92 118 80 128 66 Z" fill="#E3C289"/>
+  <path d="M104 132 Q112 128 118 132" stroke="#1E293B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M138 132 Q144 128 152 132" stroke="#1E293B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M120 156 Q128 161 136 156" stroke="#8C2621" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+</svg>

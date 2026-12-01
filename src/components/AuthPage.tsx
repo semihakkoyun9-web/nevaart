@@ -1,14 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User } from '../types';
 import { NevaArtLogo } from './NevaArtLogo';
+import { STUDIO_AVATAR_PRESETS, processUploadedAvatarImage } from '../data/profileAvatars';
 import {
   evaluatePasswordStrength,
   getLoginLockoutRemainingSeconds,
 } from '../utils/authSecurity';
 import {
   getCurrentFirebaseProvider,
-  isFirebaseConfigured,
-  getFirebaseConfig,
 } from '../lib/firebase';
 import {
   ArrowLeft,
@@ -31,6 +30,9 @@ import {
   Trash2,
   ExternalLink,
   CheckCircle2,
+  Camera,
+  Palette,
+  Upload,
 } from 'lucide-react';
 
 interface AuthPageProps {
@@ -39,6 +41,8 @@ interface AuthPageProps {
   currentLang: 'tr' | 'en';
   pendingCount?: number;
   favoritesCount?: number;
+  avatarUrl?: string | null;
+  onUpdateAvatar?: (url: string | null) => void;
   onBack: () => void;
   onLogin: (
     email: string,
@@ -77,6 +81,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   currentLang,
   pendingCount = 0,
   favoritesCount = 0,
+  avatarUrl = null,
+  onUpdateAvatar,
   onBack,
   onLogin,
   onRegister,
@@ -108,8 +114,36 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   // Profile password change state
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [showAvatarStudio, setShowAvatarStudio] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [curPass, setCurPass] = useState('');
   const [newPass, setNewPass] = useState('');
+
+  const handleAvatarFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onUpdateAvatar) return;
+    setIsUploadingAvatar(true);
+    setErrorMsg(null);
+    try {
+      const processed = await processUploadedAvatarImage(file);
+      onUpdateAvatar(processed);
+      setSuccessMsg(
+        currentLang === 'tr'
+          ? 'Özel profil fotoğrafınız kaydedildi.'
+          : 'Custom profile photo saved.'
+      );
+    } catch {
+      setErrorMsg(
+        currentLang === 'tr'
+          ? 'Fotoğraf işlenemedi. Lütfen JPG, PNG veya WEBP seçin.'
+          : 'Could not process image. Please select JPG, PNG, or WEBP.'
+      );
+    } finally {
+      setIsUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
 
   // General feedback state
   const [lockoutSec, setLockoutSec] = useState<number>(getLoginLockoutRemainingSeconds());
@@ -298,10 +332,36 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             {/* Avatar + Identity */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="flex items-end gap-4">
-                <div className={`p-[3.5px] rounded-full ${outerBezelClass} shrink-0`}>
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#141416] border-2 border-[#FAF8F5] text-white flex items-center justify-center font-serif text-3xl font-semibold tracking-wider">
-                    {initials || <UserIcon className="w-8 h-8" />}
-                  </div>
+                <div className="relative shrink-0 group">
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarStudio((v) => !v)}
+                    title={currentLang === 'tr' ? 'Profil Fotoğrafını Değiştir' : 'Change Profile Avatar'}
+                    className={`block p-[3.5px] rounded-full ${outerBezelClass} cursor-pointer transition-transform hover:scale-[1.03]`}
+                  >
+                    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#141416] border-2 border-[#FAF8F5] text-white flex items-center justify-center font-serif text-3xl font-semibold tracking-wider overflow-hidden relative">
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt={currentUser.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        initials || <UserIcon className="w-8 h-8" />
+                      )}
+                      <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <Camera className="w-5 h-5 text-[#E3C289]" />
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarStudio((v) => !v)}
+                    aria-label={currentLang === 'tr' ? 'Avatar Seç' : 'Choose Avatar'}
+                    className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#161412] hover:bg-black text-[#E3C289] border-2 border-[#FAF8F5] shadow-md flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                  </button>
                 </div>
                 <div className="pb-1">
                   <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-stone-900 leading-tight">
@@ -320,18 +380,89 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 </div>
               </div>
 
-              <span
-                className={`self-start sm:self-end px-3.5 py-1.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs ${
-                  isCurator
-                    ? 'bg-red-600 text-white'
-                    : isMember
-                      ? 'bg-amber-500 text-black'
-                      : 'bg-emerald-600 text-white'
-                }`}
-              >
-                {roleLabel}
-              </span>
+              <div className="flex items-center gap-2 self-start sm:self-end flex-wrap">
+                <span
+                  className={`px-3.5 py-1.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs ${
+                    isCurator
+                      ? 'bg-red-600 text-white'
+                      : isMember
+                        ? 'bg-amber-500 text-black'
+                        : 'bg-emerald-600 text-white'
+                  }`}
+                >
+                  {roleLabel}
+                </span>
+              </div>
             </div>
+
+            {/* Artistic Profile Photo & Studio Avatar Gallery */}
+            {onUpdateAvatar && (
+              <div className={`bg-white border border-[#E8E2D9] rounded-2xl overflow-hidden transition-all ${showAvatarStudio ? 'p-5 shadow-sm' : 'px-5 py-3.5'}`}>
+                <button type="button" onClick={() => setShowAvatarStudio((v) => !v)} aria-expanded={showAvatarStudio} className="w-full text-left flex flex-wrap items-center justify-between gap-3 cursor-pointer">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-full bg-[#161412] text-[#E3C289] flex items-center justify-center shrink-0">
+                      <Palette className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-serif text-base font-semibold text-stone-900 leading-tight">
+                        {currentLang === 'tr' ? 'NevaArt Sanatsal Profil Avatarı & Fotoğraf' : 'NevaArt Artistic Avatar & Photo'}
+                      </h2>
+                      <p className="text-[11px] text-stone-500">
+                        {currentLang === 'tr'
+                          ? 'Sulu boya, Picasso/Kübist, Yıldızlı Fırça, Ukiyo-e veya kendi fotoğrafınızı seçin.'
+                          : 'Choose watercolor, Cubist/Picasso, Impressionist, Ukiyo-e, or upload your own photo.'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-full border border-stone-200 text-[11px] font-semibold text-stone-600">{showAvatarStudio ? '−' : '+'}</span>
+                </button>
+
+                {showAvatarStudio && <div className="mt-4 pt-4 border-t border-stone-100">
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
+                    <input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarFileSelect} className="hidden" />
+                    <button type="button" disabled={isUploadingAvatar} onClick={() => avatarInputRef.current?.click()} className="px-3.5 py-2 rounded-full bg-[#111113] hover:bg-stone-800 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5 text-[#E3C289]" />
+                      {isUploadingAvatar ? (currentLang === 'tr' ? 'İşleniyor…' : 'Processing…') : (currentLang === 'tr' ? 'Fotoğraf yükle' : 'Upload photo')}
+                    </button>
+                    {avatarUrl && <button type="button" onClick={() => onUpdateAvatar(null)} className="px-3 py-2 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-medium cursor-pointer">{currentLang === 'tr' ? 'Avatarı sıfırla' : 'Reset avatar'}</button>}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+                  {STUDIO_AVATAR_PRESETS.map((preset) => {
+                    const isSelected = avatarUrl === preset.url;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => onUpdateAvatar(preset.url)}
+                        title={`${currentLang === 'tr' ? preset.nameTr : preset.nameEn} · ${currentLang === 'tr' ? preset.styleTr : preset.styleEn}`}
+                        className={`group flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#161412] border-[#C59B5F] ring-2 ring-[#C59B5F]/35 text-[#E3C289] shadow-sm'
+                            : 'bg-[#FAF8F5] hover:bg-white border-stone-200/80 hover:border-stone-400 text-stone-700'
+                        }`}
+                      >
+                        <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border-2 border-white shadow-xs group-hover:scale-105 transition-transform">
+                          <img
+                            src={preset.url}
+                            alt={preset.nameTr}
+                            className="w-full h-full object-cover"
+                          />
+                          {isSelected && (
+                            <span className="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-[#C59B5F] text-[#111113] flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] font-medium text-center leading-tight line-clamp-1">
+                          {currentLang === 'tr' ? preset.nameTr.split(' ')[0] : preset.nameEn.split(' ')[0]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  </div>
+                </div>}
+              </div>
+            )}
 
             {errorMsg && (
               <div className="p-3.5 bg-red-50 text-red-800 border border-red-200 rounded-2xl text-xs flex items-center gap-2">
@@ -449,7 +580,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             )}
 
             {/* Password Change + Curator Google OAuth Config */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {onChangePassword && (
                 <div className="bg-white border border-[#E8E2D9] rounded-2xl overflow-hidden">
                   <button
@@ -505,60 +636,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 </div>
               )}
 
-              {/* Role Ring Legend Card */}
-              <div className="bg-white border border-[#E8E2D9] rounded-2xl p-5 flex flex-col justify-between gap-3">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
-                  {currentLang === 'tr' ? 'Profil Çerçevesi Renk Rehberi' : 'Profile Ring Legend'}
-                </span>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-stone-700">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-red-700 via-rose-500 to-amber-400 p-[2px]">
-                      <span className="block w-full h-full rounded-full bg-white" />
-                    </span>
-                    {currentLang === 'tr' ? 'Baş Küratör' : 'Curator'}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-amber-600 via-[#C59B5F] to-yellow-300 p-[2px]">
-                      <span className="block w-full h-full rounded-full bg-white" />
-                    </span>
-                    {currentLang === 'tr' ? 'Sanatçı' : 'Artist'}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-emerald-600 via-emerald-400 to-teal-300 p-[2px]">
-                      <span className="block w-full h-full rounded-full bg-white" />
-                    </span>
-                    {currentLang === 'tr' ? 'Ziyaretçi' : 'Visitor'}
-                  </span>
-                </div>
-              </div>
             </div>
-
-            {/* Founder/Curator Firebase Auth Management */}
-            {(isCurator || isFounderAccount) && (
-              <div className="bg-white border border-[#E8E2D9] rounded-2xl p-5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <GoogleIcon />
-                    <span className="text-xs font-semibold text-stone-900">
-                      Firebase Authentication Bağlantı Durumu
-                    </span>
-                  </div>
-                  <span
-                    className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold ${
-                      isFirebaseConfigured()
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-amber-50 text-amber-800 border border-amber-200'
-                    }`}
-                  >
-                    {isFirebaseConfigured() ? 'Aktif' : 'VITE_FIREBASE_API_KEY Bekleniyor'}
-                  </span>
-                </div>
-                <div className="text-[11px] font-mono text-stone-500 bg-stone-50 px-3 py-2 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-2">
-                  <span>Proje: {getFirebaseConfig().projectId}</span>
-                  <span>{getFirebaseConfig().authDomain}</span>
-                </div>
-              </div>
-            )}
 
             {/* Sign Out */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#E8E2D9]">

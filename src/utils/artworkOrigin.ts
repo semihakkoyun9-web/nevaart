@@ -8,20 +8,34 @@ export interface RegionFilterOption {
 }
 
 export const REGION_FILTERS: RegionFilterOption[] = [
-  { id: 'all', labelTr: 'Tüm Coğrafyalar', labelEn: 'All Origins', flag: '🌍' },
-  { id: 'turkish_ottoman', labelTr: 'Osmanlı & Türkiye', labelEn: 'Ottoman & Turkey', flag: '🇹🇷' },
-  { id: 'italian', labelTr: 'İtalya (Rönesans)', labelEn: 'Italy (Renaissance)', flag: '🇮🇹' },
+  { id: 'all', labelTr: 'Tüm Bölgeler', labelEn: 'All Regions', flag: '🌍' },
+  { id: 'nevaart', labelTr: "NevaArt'a Özel", labelEn: 'NevaArt Exclusive', flag: '✦' },
+  { id: 'turkish_ottoman', labelTr: 'Türkiye & Anadolu', labelEn: 'Turkey & Anatolia', flag: '🇹🇷' },
+  { id: 'italian', labelTr: 'İtalya', labelEn: 'Italy', flag: '🇮🇹' },
   { id: 'dutch', labelTr: 'Hollanda & Flaman', labelEn: 'Netherlands & Flemish', flag: '🇳🇱' },
-  { id: 'french', labelTr: 'Fransa (Empresyonizm)', labelEn: 'France (Impressionism)', flag: '🇫🇷' },
+  { id: 'french', labelTr: 'Fransa', labelEn: 'France', flag: '🇫🇷' },
   { id: 'asian', labelTr: 'Japonya & Doğu Asya', labelEn: 'Japan & East Asia', flag: '🇯🇵' },
-  { id: 'american', labelTr: 'Amerika (ABD)', labelEn: 'United States', flag: '🇺🇸' },
-  { id: 'world', labelTr: 'Diğer Dünya Ekolleri', labelEn: 'Other World Masters', flag: '🏛️' },
+  { id: 'american', labelTr: 'Amerika', labelEn: 'United States', flag: '🇺🇸' },
+  { id: 'world', labelTr: 'Diğer Bölgeler', labelEn: 'Other Regions', flag: '🏛️' },
 ];
+
+export function isNevaArtExclusiveArtwork(art: Artwork): boolean {
+  return Boolean(
+    art.isNevaArtExclusive ||
+    art.sourceMuseum === 'nevaart' ||
+    art.category === 'nevaart_exclusive' ||
+    art.region === 'nevaart'
+  );
+}
 
 /**
  * Returns a formatted origin label with country/cultural flag.
  */
 export function getArtworkOrigin(art: Artwork, lang: 'tr' | 'en' = 'tr'): { text: string; flag: string; badge: string } {
+  if (isNevaArtExclusiveArtwork(art)) {
+    const text = lang === 'tr' ? "NevaArt'a Özel" : 'NevaArt Exclusive';
+    return { text, flag: '✦', badge: `✦ ${text}` };
+  }
   if (art.originTr && lang === 'tr') {
     const flag = getFlagForOrigin(art.originTr, art.region);
     return { text: art.originTr, flag, badge: `${flag} ${art.originTr}` };
@@ -177,6 +191,8 @@ export function matchesRegionFilter(art: Artwork, regionId: string): boolean {
   const artist = (art.artist || '').toLowerCase();
 
   switch (regionId) {
+    case 'nevaart':
+      return isNevaArtExclusiveArtwork(art);
     case 'turkish_ottoman':
       return (
         art.region === 'turkish_ottoman' ||
@@ -219,7 +235,13 @@ export function matchesRegionFilter(art: Artwork, regionId: string): boolean {
     case 'american':
       return o.includes('amerika') || o.includes('united states') || o.includes('abd') || artist.includes('homer') || artist.includes('hopper');
     case 'world':
-      return !matchesRegionFilter(art, 'turkish_ottoman') && !matchesRegionFilter(art, 'italian') && !matchesRegionFilter(art, 'dutch') && !matchesRegionFilter(art, 'french');
+      return (
+        !isNevaArtExclusiveArtwork(art) &&
+        !matchesRegionFilter(art, 'turkish_ottoman') &&
+        !matchesRegionFilter(art, 'italian') &&
+        !matchesRegionFilter(art, 'dutch') &&
+        !matchesRegionFilter(art, 'french')
+      );
     default:
       return true;
   }

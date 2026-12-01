@@ -21,10 +21,10 @@ interface PeriodPreset {
 
 const PRESET_PERIODS: PeriodPreset[] = [
   { id: 'all', labelTr: 'Tümü (1400–2026)', labelEn: 'All (1400–2026)', range: [1400, 2026] },
-  { id: 'early', labelTr: 'Osmanlı Klasik & Rönesans (1400–1650)', labelEn: 'Ottoman & Renaissance (1400–1650)', range: [1400, 1650] },
-  { id: 'baroque', labelTr: 'Barok & Lale Devri (1651–1799)', labelEn: 'Baroque & Tulip Era (1651–1799)', range: [1651, 1799] },
+  { id: 'early', labelTr: 'Klasik & Rönesans (1400–1650)', labelEn: 'Classical & Renaissance (1400–1650)', range: [1400, 1650] },
+  { id: 'baroque', labelTr: 'Barok & 18. Yüzyıl (1651–1799)', labelEn: 'Baroque & 18th c. (1651–1799)', range: [1651, 1799] },
   { id: '19th', labelTr: '19. Yüzyıl & Empresyonizm (1800–1899)', labelEn: '19th Century (1800–1899)', range: [1800, 1899] },
-  { id: 'early20th', labelTr: 'Erken Cumhuriyet & Modernizm (1900–1950)', labelEn: 'Early Republic & Modernism (1900–1950)', range: [1900, 1950] },
+  { id: 'early20th', labelTr: 'Erken Modernizm (1900–1950)', labelEn: 'Early Modernism (1900–1950)', range: [1900, 1950] },
   { id: 'modern', labelTr: 'Çağdaş Dönem (1951–2026)', labelEn: 'Contemporary (1951–2026)', range: [1951, 2026] },
 ];
 

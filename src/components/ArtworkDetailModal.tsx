@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Artwork, CuratorReview, User, ColorSwatch, ColorAnalysisResult, PrintOption } from '../types';
 import { translations } from '../data/i18n';
 import { extractColorsFromImage } from '../utils/colorExtractor';
-import { getArtworkOrigin } from '../utils/artworkOrigin';
+import { getArtworkOrigin, isNevaArtExclusiveArtwork } from '../utils/artworkOrigin';
 import { useLocalizedArtwork } from '../utils/artworkLocalization';
 import { WhatsAppModal } from './WhatsAppModal';
 import {
@@ -36,6 +36,7 @@ interface ArtworkDetailModalProps {
   onClose: () => void;
   onSelectArtwork: (artwork: Artwork) => void;
   onAddReview: (review: Omit<CuratorReview, 'id' | 'date'>) => void;
+  onAskRimAI?: () => void;
 }
 
 export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
@@ -47,6 +48,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
   onClose,
   onSelectArtwork,
   onAddReview,
+  onAskRimAI,
 }) => {
   const t = translations[currentLang];
   const localized = useLocalizedArtwork(artwork, currentLang);
@@ -338,20 +340,42 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <a
-              href={
-                artwork.exhibitionLocation.city === 'Cleveland'
-                  ? `https://www.clevelandart.org/art/${encodeURIComponent(artwork.accessionNumber)}`
-                  : `https://www.metmuseum.org/art/collection/search?q=${encodeURIComponent(artwork.accessionNumber)}`
-              }
-              target="_blank"
-              rel="noreferrer"
-              className="px-2.5 sm:px-3.5 py-1.5 bg-black hover:bg-stone-800 text-white text-[11px] sm:text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">{currentLang === 'tr' ? 'Resmi Müze Kaynağı' : 'Official Museum Record'}</span>
-              <span className="sm:hidden">{currentLang === 'tr' ? 'Müze' : 'Museum'}</span>
-            </a>
+            {onAskRimAI && (
+              <button
+                type="button"
+                onClick={onAskRimAI}
+                className="px-2.5 sm:px-3 py-1.5 bg-[#161412] hover:bg-black text-[#E3C289] border border-[#C59B5F]/70 text-[11px] sm:text-xs font-semibold rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title={currentLang === 'tr' ? "Bu eseri RimAI'ye yorumlat" : 'Ask RimAI about this artwork'}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">{currentLang === 'tr' ? "RimAI'ye Sor" : 'Ask RimAI'}</span>
+                <span className="sm:hidden">RimAI</span>
+              </button>
+            )}
+            {isNevaArtExclusiveArtwork(artwork) ? (
+              <span className="px-3 py-1.5 bg-[#161412] border border-[#C59B5F] text-[#E3C289] text-[11px] sm:text-xs font-semibold rounded-full flex items-center gap-1.5 shadow-xs">
+                <span>✦</span>
+                <span>{currentLang === 'tr' ? "NevaArt'a Özel Yayın" : 'NevaArt Exclusive'}</span>
+              </span>
+            ) : (
+              <a
+                href={
+                  artwork.externalUrl ||
+                  (artwork.exhibitionLocation.city === 'Cleveland'
+                    ? `https://www.clevelandart.org/art/${encodeURIComponent(artwork.accessionNumber)}`
+                    : artwork.exhibitionLocation.city === 'Chicago'
+                      ? `https://www.artic.edu/collection?q=${encodeURIComponent(artwork.title)}`
+                      : `https://www.metmuseum.org/art/collection/search?q=${encodeURIComponent(artwork.accessionNumber)}`)
+                }
+                target="_blank"
+                rel="noreferrer"
+                className="px-2.5 sm:px-3.5 py-1.5 bg-black hover:bg-stone-800 text-white text-[11px] sm:text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">{currentLang === 'tr' ? 'Resmi Müze Kaynağı' : 'Official Museum Record'}</span>
+                <span className="sm:hidden">{currentLang === 'tr' ? 'Müze' : 'Museum'}</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setWhatsappModalOpen(true)}
@@ -408,7 +432,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                   {!isZoomed && (
                     <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] font-mono px-2 py-1 rounded flex items-center gap-1 backdrop-blur-xs">
                       <ZoomIn className="w-3.5 h-3.5" />
-                      <span>Tam Ekran Büyüt</span>
+                      <span>{currentLang === 'tr' ? 'Tam Ekran Büyüt' : 'Fullscreen Zoom'}</span>
                     </div>
                   )}
                   {isZoomed && (
@@ -444,7 +468,9 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     {currentLang === 'tr' ? 'Renk Paleti ve Armoni Analizi' : 'Color Palette & Harmony Analysis'}
                   </h3>
                   <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded">
-                    {isAnalyzingColors ? 'Pikseller Taranıyor...' : '✓ Piksel Analizi'}
+                    {isAnalyzingColors
+                      ? (currentLang === 'tr' ? 'Pikseller Taranıyor...' : 'Scanning Pixels...')
+                      : (currentLang === 'tr' ? '✓ Piksel Analizi' : '✓ Pixel Analysis')}
                   </span>
                 </div>
 
@@ -643,18 +669,84 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                   </p>
                 </div>
 
-                {/* OFFICIAL MUSEUM ARCHIVE & ACADEMIC RESEARCH LINKS (Replacing fake artist contact) */}
+                {/* NEVAART EXCLUSIVE PROVENANCE OR OFFICIAL MUSEUM ARCHIVE */}
+                {isNevaArtExclusiveArtwork(artwork) ? (
+                  <div className="mt-6 p-5 bg-gradient-to-br from-[#171411] via-[#1C1814] to-[#12100E] border-2 border-[#C59B5F]/80 rounded-2xl shadow-md text-[#FAF6EE]">
+                    <div className="flex items-center justify-between mb-2.5 flex-wrap gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-[#E3C289]" />
+                        <span className="text-xs uppercase font-mono font-bold text-[#E3C289]">
+                          {currentLang === 'tr' ? "NevaArt'a Özel Orijinal Yayın" : 'NevaArt Exclusive Original'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-[#111113] bg-[#C59B5F] px-2.5 py-0.5 rounded-full">
+                        ✦ {artwork.year}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-stone-300 mb-3.5 leading-relaxed">
+                      {currentLang === 'tr'
+                        ? `Bu eser dış fiziksel müzelerde yer almayan, yalnızca NevaArt üzerinde yayınlanan bağımsız bir sanatçı çalışmasıdır. Sanatçısı (${artwork.artist}), üretim yılı (${artwork.year}), piksel renk spektrumu, izlenme ve beğeni istatistikleriyle tüm NevaArt filtrelerine ve kategorilerine dahildir.`
+                        : `This original artwork is published exclusively on NevaArt by independent artist ${artwork.artist} (${artwork.year}) and is not housed in external museums. It is fully indexed across NevaArt's color, timeline, category, and popularity filters.`}
+                    </p>
+
+                    <div className="grid grid-cols-3 gap-2 mb-4 text-center">
+                      <div className="bg-[#231D16] border border-[#C59B5F]/30 rounded-xl py-2 px-1">
+                        <div className="text-[10px] font-mono text-stone-400">{currentLang === 'tr' ? 'Görüntülenme' : 'Views'}</div>
+                        <div className="text-sm font-serif font-bold text-[#E3C289]">{(artwork.views || 0).toLocaleString(currentLang === 'tr' ? 'tr-TR' : 'en-US')}</div>
+                      </div>
+                      <div className="bg-[#231D16] border border-[#C59B5F]/30 rounded-xl py-2 px-1">
+                        <div className="text-[10px] font-mono text-stone-400">{currentLang === 'tr' ? 'Beğeni' : 'Likes'}</div>
+                        <div className="text-sm font-serif font-bold text-[#E3C289]">{artwork.likes || 0}</div>
+                      </div>
+                      <div className="bg-[#231D16] border border-[#C59B5F]/30 rounded-xl py-2 px-1">
+                        <div className="text-[10px] font-mono text-stone-400">{currentLang === 'tr' ? 'Koleksiyon' : 'Collection'}</div>
+                        <div className="text-xs font-serif font-bold text-white truncate">NevaArt</div>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#C59B5F]/25 flex flex-wrap items-center justify-center gap-3 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setOrderModalOpen(true)}
+                        className="px-4 py-2 bg-[#C59B5F] hover:bg-[#D4AE74] text-[#111113] font-semibold rounded-full transition-colors cursor-pointer"
+                      >
+                        {currentLang === 'tr' ? 'Sanatçı / Eser Talebi Gönder' : 'Inquire About Artwork'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWhatsappModalOpen(true)}
+                        className="px-4 py-2 bg-[#231D16] hover:bg-[#2F261D] border border-[#C59B5F]/40 text-emerald-400 font-semibold rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>{currentLang === 'tr' ? 'WhatsApp ile İletişim' : 'WhatsApp Inquiry'}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="mt-6 p-4 bg-white border border-[#E8E2D9] rounded-xl shadow-xs">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-2 flex-wrap gap-1.5">
                     <div className="flex items-center gap-1.5">
                       <ExternalLink className="w-4 h-4 text-amber-800" />
                       <span className="text-xs uppercase font-mono font-bold text-stone-900">
                         {currentLang === 'tr' ? 'Resmi Müze Arşivi & Daha Fazla Bilgi' : 'Official Museum Archive & Research'}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      CC0 Open Access
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {artwork.sourceMuseum && artwork.sourceMuseum !== 'local' && (
+                        <span className="text-[10px] font-mono text-stone-900 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>
+                            {currentLang === 'tr'
+                              ? `Canlı API · ${artwork.sourceMuseum.toUpperCase()}`
+                              : `Live API · ${artwork.sourceMuseum.toUpperCase()}`}
+                          </span>
+                        </span>
+                      )}
+                      <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        CC0 Open Access
+                      </span>
+                    </div>
                   </div>
 
                   <p className="text-xs text-stone-600 mb-3 leading-relaxed">
@@ -666,16 +758,29 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                   <div className="pt-3 border-t border-stone-100 space-y-3">
                     <a
                       href={
-                        artwork.exhibitionLocation.city === 'Cleveland'
+                        artwork.externalUrl ||
+                        (artwork.exhibitionLocation.city === 'Cleveland'
                           ? `https://www.clevelandart.org/art/${encodeURIComponent(artwork.accessionNumber)}`
-                          : `https://www.metmuseum.org/art/collection/search?q=${encodeURIComponent(artwork.accessionNumber)}`
+                          : artwork.exhibitionLocation.city === 'Chicago'
+                            ? `https://www.artic.edu/collection?q=${encodeURIComponent(artwork.title)}`
+                            : `https://www.metmuseum.org/art/collection/search?q=${encodeURIComponent(artwork.accessionNumber)}`)
                       }
                       target="_blank"
                       rel="noreferrer"
                       className="w-full py-2.5 px-4 bg-black hover:bg-stone-800 text-white text-xs font-semibold rounded-full flex items-center justify-center gap-2 transition-all shadow-xs"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>{currentLang === 'tr' ? 'Resmi Müze Sayfasında İncele' : 'View Official Museum Record'}</span>
+                      <span>
+                        {artwork.sourceMuseum === 'aic'
+                          ? (currentLang === 'tr' ? 'Art Institute of Chicago Sayfasında İncele' : 'View on Art Institute of Chicago')
+                          : artwork.sourceMuseum === 'cma'
+                            ? (currentLang === 'tr' ? 'Cleveland Museum of Art Sayfasında İncele' : 'View on Cleveland Museum of Art')
+                            : artwork.sourceMuseum === 'vam'
+                              ? (currentLang === 'tr' ? 'Victoria & Albert Museum Sayfasında İncele' : 'View on Victoria & Albert Museum')
+                              : artwork.sourceMuseum === 'met'
+                                ? (currentLang === 'tr' ? 'The Met Resmi Sayfasında İncele' : 'View on The Met Official Page')
+                                : (currentLang === 'tr' ? 'Resmi Müze Sayfasında İncele' : 'View Official Museum Record')}
+                      </span>
                     </a>
 
                     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-stone-600 font-medium">
@@ -716,6 +821,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     </div>
                   </div>
                 </div>
+                )}
               </div>
             </div>
           </div>

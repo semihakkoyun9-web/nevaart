@@ -27,6 +27,7 @@ interface HeaderProps {
   onOpenSearch: () => void;
   favoritesCount?: number;
   pendingCount?: number;
+  avatarUrl?: string | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -41,6 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSearch,
   favoritesCount = 0,
   pendingCount = 0,
+  avatarUrl = null,
 }) => {
   const t = translations[currentLang];
 
@@ -88,17 +90,17 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       {/* TOP FLOATING GLASS PILL BAR */}
-      <header className="fixed top-2.5 sm:top-4 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none">
-        <div className="pointer-events-auto max-w-6xl mx-auto rounded-full bg-white/58 backdrop-blur-2xl backdrop-saturate-150 border border-white/65 shadow-[0_12px_38px_-10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-300">
-          <div className="px-3.5 sm:px-5 h-14 sm:h-[62px] flex items-center justify-between gap-2 sm:gap-3">
+      <header className="fixed top-2.5 sm:top-4 inset-x-0 z-40 px-2.5 sm:px-6 pointer-events-none">
+        <div className="pointer-events-auto max-w-6xl mx-auto rounded-full bg-white/75 sm:bg-white/62 backdrop-blur-2xl backdrop-saturate-150 border border-white/75 shadow-[0_12px_38px_-10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.85)] transition-all duration-300">
+          <div className="px-2.5 sm:px-5 h-13 sm:h-[62px] flex items-center justify-between gap-1.5 sm:gap-3">
             {/* Left: Bespoke Museum Crest & Wordmark */}
             <button
               onClick={() => onNavigate('home')}
-              className="shrink-0 flex items-center gap-2.5 text-left group cursor-pointer"
+              className="shrink-0 flex items-center gap-2 sm:gap-2.5 text-left group cursor-pointer"
             >
               <NevaArtLogo theme="light" size="sm" />
               <div className="flex flex-col">
-                <span className="font-serif text-[18px] sm:text-[20px] font-semibold tracking-[0.14em] text-[#111113] leading-none uppercase">
+                <span className="font-serif text-[15px] sm:text-[20px] font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-[#111113] leading-none uppercase">
                   NevaArt
                 </span>
                 <span className="hidden xl:block text-[8px] uppercase tracking-[0.24em] font-mono text-stone-600 font-medium mt-1 whitespace-nowrap leading-none">
@@ -225,14 +227,22 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenAuth}
                 aria-label={profileTooltip}
                 title={profileTooltip}
-                className={`group relative p-[2.5px] rounded-full transition-all duration-250 hover:scale-105 active:scale-95 cursor-pointer shrink-0 ${profileOuterBezel} ${
+                className={`group relative box-border p-[2px] rounded-full transition-all duration-250 hover:scale-105 active:scale-95 cursor-pointer shrink-0 ${profileOuterBezel} ${
                   activePage === 'auth' ? 'scale-105 ring-2 ring-[#111113]/25' : ''
                 }`}
               >
                 <span
-                  className={`w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full flex items-center justify-center border border-white/85 transition-colors ${profileInnerMedallion}`}
+                  className={`relative box-border w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] rounded-full flex items-center justify-center border border-white/85 transition-colors overflow-hidden ${profileInnerMedallion}`}
                 >
-                  <UserIcon className="w-4 h-4 sm:w-[17px] sm:h-[17px] stroke-[2.1]" />
+                  {avatarUrl && currentUser ? (
+                    <img
+                      src={avatarUrl}
+                      alt={currentUser.name}
+                      className="absolute inset-0 w-full h-full object-cover rounded-full"
+                    />
+                  ) : (
+                    <UserIcon className="w-4 h-4 sm:w-[17px] sm:h-[17px] stroke-[2.1]" />
+                  )}
                 </span>
                 {isCurator && pendingCount > 0 && (
                   <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-red-600 text-white rounded-full text-[9px] font-mono font-bold flex items-center justify-center ring-2 ring-white">
@@ -248,9 +258,9 @@ export const Header: React.FC<HeaderProps> = ({
       {/* MOBILE FLOATING BOTTOM ICON-ONLY GLASS BAR */}
       <nav
         aria-label={currentLang === 'tr' ? 'Mobil Alt Navigasyon' : 'Mobile Bottom Navigation'}
-        className="lg:hidden fixed bottom-3 inset-x-0 z-40 px-4 pointer-events-none"
+        className="lg:hidden fixed bottom-3 inset-x-0 z-50 px-4 pointer-events-none"
       >
-        <div className="pointer-events-auto max-w-[300px] mx-auto rounded-full bg-white/70 backdrop-blur-2xl backdrop-saturate-150 border border-white/75 shadow-[0_14px_38px_-8px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.85)] px-2.5 py-1.5 flex items-center justify-between gap-1">
+        <div className="pointer-events-auto max-w-[292px] mx-auto rounded-full bg-white/92 backdrop-blur-2xl backdrop-saturate-150 border border-stone-200/90 shadow-[0_14px_38px_-6px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.95)] px-2 py-1.5 flex items-center justify-between gap-1">
           {navItems.map(({ id, labelTr, labelEn, Icon }) => {
             const isActive = activePage === id;
             const label = currentLang === 'tr' ? labelTr : labelEn;

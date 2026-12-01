@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Artwork } from '../types';
 import { artQuotes, ArtQuote } from '../data/artQuotes';
+import { loadSavedLiveArtQuotes } from '../services/liveArtQuotes';
 import { Heart, Quote, ArrowUpRight, Volume2, VolumeX, Copy, Check, Sparkles, Compass } from 'lucide-react';
 
 interface FavoritesPageProps {
@@ -31,7 +32,7 @@ export const FavoritesPage: React.FC<FavoritesPageProps> = ({
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const likedArtworks = artworks.filter((a) => likedArtworkIds.includes(a.id));
-  const likedQuotes = artQuotes.filter((q) => likedQuoteIds.includes(q.id));
+  const likedQuotes = [...artQuotes, ...loadSavedLiveArtQuotes()].filter((q) => likedQuoteIds.includes(q.id));
 
   const handleSpeak = (item: ArtQuote) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;

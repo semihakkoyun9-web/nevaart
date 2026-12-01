@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { artQuotes, ArtQuote } from '../data/artQuotes';
-import { Quote, Search, Volume2, VolumeX, Copy, Check, Heart } from 'lucide-react';
+import { fetchLiveArtQuotes, loadSavedLiveArtQuotes, saveLiveArtQuotes } from '../services/liveArtQuotes';
+import { Quote, Search, Volume2, VolumeX, Copy, Check, Heart, RefreshCw, ExternalLink } from 'lucide-react';
 
 interface ArtQuotesPageProps {
   currentLang: 'tr' | 'en';
@@ -18,10 +19,13 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
   const [search, setSearch] = useState('');
   const [speakingId, setSpeakingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [liveQuotes, setLiveQuotes] = useState<ArtQuote[]>(loadSavedLiveArtQuotes);
+  const [isLoadingLive, setIsLoadingLive] = useState(false);
+  const [liveError, setLiveError] = useState('');
 
   const eraTabs: { id: 'all' | ArtQuote['era']; labelTr: string; labelEn: string }[] = [
-    { id: 'all', labelTr: `Tümü (${artQuotes.length})`, labelEn: `All (${artQuotes.length})` },
-    { id: 'ottoman_turkish', labelTr: '🇹🇷 Türk & Osmanlı Düşünürleri', labelEn: '🇹🇷 Turkish & Ottoman Thinkers' },
+    { id: 'all', labelTr: `Tümü (${artQuotes.length + liveQuotes.length})`, labelEn: `All (${artQuotes.length + liveQuotes.length})` },
+    { id: 'ottoman_turkish', labelTr: 'Anadolu & Klasik Ustalar', labelEn: 'Anatolian & Classical Masters' },
     { id: 'renaissance', labelTr: 'Rönesans & Barok', labelEn: 'Renaissance & Baroque' },
     { id: 'impressionism', labelTr: 'Empresyonizm & Ukiyo-e', labelEn: 'Impressionism & Ukiyo-e' },
     { id: 'modern', labelTr: 'Modern Ustalar', labelEn: 'Modern Masters' },
@@ -32,7 +36,7 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return artQuotes.filter((item) => {
+    return [...artQuotes, ...liveQuotes].filter((item) => {
       const matchEra = selectedEra === 'all' || item.era === selectedEra;
       const matchQ =
         !q ||
@@ -42,7 +46,33 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
         item.source.toLowerCase().includes(q);
       return matchEra && matchQ;
     });
-  }, [selectedEra, search]);
+  }, [selectedEra, search, liveQuotes]);
+
+  const handleFetchLive = async () => {
+    setIsLoadingLive(true);
+    setLiveError('');
+    try {
+      const results = await fetchLiveArtQuotes(search, currentLang);
+      setLiveQuotes((current) => {
+        const merged = new Map(current.map((quote) => [quote.id, quote]));
+        results.forEach((quote) => merged.set(quote.id, quote));
+        const next = Array.from(merged.values()).slice(-80);
+        saveLiveArtQuotes(next);
+        return next;
+      });
+      if (results.length === 0) {
+        setLiveError(currentLang === 'tr'
+          ? 'Bu aramada doğrulanabilir alıntı bulunamadı. Başka bir sanatçı adı deneyin.'
+          : 'No quoted excerpts found. Try another artist name.');
+      }
+    } catch {
+      setLiveError(currentLang === 'tr'
+        ? 'Wikiquote bağlantısı şu an yanıt vermiyor.'
+        : 'Wikiquote is temporarily unavailable.');
+    } finally {
+      setIsLoadingLive(false);
+    }
+  };
 
   const handleSpeak = (item: ArtQuote) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -117,7 +147,7 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Clean Filter & Search Toolbar */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 pb-8 mb-10 border-b border-[#E8E2D9]">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 pb-8 mb-6 border-b border-[#E8E2D9]">
           <div className="flex flex-wrap items-center gap-2">
             {eraTabs.map((tab) => (
               <button
@@ -145,6 +175,31 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
             />
           </div>
         </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8 p-4 sm:px-5 rounded-2xl bg-white border border-[#E8E2D9]">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-stone-900">
+              {currentLang === 'tr' ? 'Canlı Wikiquote arşivi' : 'Live Wikiquote archive'}
+            </p>
+            <p className="text-xs text-stone-500 mt-1">
+              {currentLang === 'tr'
+                ? `${liveQuotes.length} canlı alıntı${liveQuotes.length === 1 ? '' : ' bulundu'} · Kaynak sayfasına bağlantı eklenir.`
+                : `${liveQuotes.length} live excerpts · Each result links to its source page.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleFetchLive}
+            disabled={isLoadingLive}
+            className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#111113] text-white text-xs font-semibold hover:bg-stone-800 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingLive ? 'animate-spin' : ''}`} />
+            {isLoadingLive
+              ? (currentLang === 'tr' ? 'Aranıyor…' : 'Searching…')
+              : (currentLang === 'tr' ? 'Canlı sözleri getir' : 'Fetch live quotes')}
+          </button>
+        </div>
+        {liveError && <p role="status" className="-mt-5 mb-6 text-xs text-amber-800">{liveError}</p>}
 
         {/* Luxury Editorial Quotes Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7">
@@ -175,6 +230,12 @@ export const ArtQuotesPage: React.FC<ArtQuotesPageProps> = ({
                   </div>
 
                   <Quote className="w-5 h-5 text-stone-300 mb-3" />
+
+                  {item.liveUrl && (
+                    <a href={item.liveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-emerald-800 hover:underline mb-2">
+                      {item.liveSource || 'Wikiquote'} <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
 
                   <p className="font-serif text-[17px] text-stone-800 leading-relaxed italic">
                     &ldquo;{currentLang === 'tr' ? item.commentTr : item.commentEn}&rdquo;

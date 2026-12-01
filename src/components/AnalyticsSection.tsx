@@ -4,11 +4,13 @@ import { translations } from '../data/i18n';
 import { artQuotes } from '../data/artQuotes';
 import { EXHIBITION_VENUES } from '../data/exhibitionVenues';
 import { COLOR_FAMILIES, hexToRgb, rgbToHsl } from '../utils/colorSearch';
-import { REGION_FILTERS, matchesRegionFilter } from '../utils/artworkOrigin';
+import { REGION_FILTERS, isNevaArtExclusiveArtwork, matchesRegionFilter } from '../utils/artworkOrigin';
+import { LiveCatalogTelemetry, DEFAULT_LIVE_CATALOG_TELEMETRY } from '../services/liveMuseumApi';
 import {
   BarChart3,
   PieChart,
   Layers,
+  Eye,
   Palette,
   Award,
   Quote,
@@ -25,11 +27,13 @@ interface AnalyticsSectionProps {
   artworks: Artwork[];
   categories: ArtworkCategory[];
   currentLang: 'tr' | 'en';
+  liveCatalogTelemetry?: LiveCatalogTelemetry;
 }
 
 type AnalyticsTab = 'category' | 'colors' | 'timeline' | 'origins';
 
 const DISCIPLINE_COLORS: Record<string, string> = {
+  nevaart_exclusive: '#C59B5F',
   turkish_ottoman: '#8C2B24',
   renaissance: '#B5893D',
   illustration: '#1D4E89',
@@ -96,26 +100,54 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
   artworks,
   categories,
   currentLang,
+  liveCatalogTelemetry = DEFAULT_LIVE_CATALOG_TELEMETRY,
 }) => {
   const t = translations[currentLang];
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('category');
   const [hoveredCatId, setHoveredCatId] = useState<string | null>(null);
   const [hoveredToneId, setHoveredToneId] = useState<string | null>(null);
 
-  // Core live telemetry
+  // Core live telemetry (auto-syncs in real time with Live Museum API artworks)
   const totalArtworksCount = artworks.length;
+  const liveSourceStats = useMemo(() => {
+    let aic = 0;
+    let cma = 0;
+    let vam = 0;
+    let met = 0;
+    let exclusive = 0;
+    for (const art of artworks) {
+      if (isNevaArtExclusiveArtwork(art)) exclusive += 1;
+      else if (art.sourceMuseum === 'aic') aic += 1;
+      else if (art.sourceMuseum === 'cma') cma += 1;
+      else if (art.sourceMuseum === 'vam') vam += 1;
+      else if (art.sourceMuseum === 'met') met += 1;
+    }
+    const totalLive = aic + cma + vam + met;
+    return { aic, cma, vam, met, exclusive, totalLive, totalLocal: artworks.length - totalLive - exclusive };
+  }, [artworks]);
   const uniqueArtistsCount = useMemo(
     () => new Set(artworks.map((a) => a.artist.trim())).size,
     [artworks]
   );
   const totalQuotesCount = artQuotes.length;
-  const totalVenuesCount = EXHIBITION_VENUES.length;
+  const totalVenuesCount = useMemo(() => {
+    const venueNames = new Set(EXHIBITION_VENUES.map((v) => v.name.toLowerCase()));
+    if (liveSourceStats.aic > 0) venueNames.add('art institute of chicago');
+    if (liveSourceStats.cma > 0) venueNames.add('cleveland museum of art');
+    if (liveSourceStats.vam > 0) venueNames.add('victoria & albert museum');
+    if (liveSourceStats.met > 0) venueNames.add('the metropolitan museum of art');
+    return venueNames.size;
+  }, [liveSourceStats]);
   const uniqueVenueCountriesCount = useMemo(
     () => new Set(EXHIBITION_VENUES.map((v) => v.country)).size,
     []
   );
   const curatorPicksCount = useMemo(
     () => artworks.filter((a) => a.isCuratorPick).length,
+    [artworks]
+  );
+  const totalViews = useMemo(
+    () => artworks.reduce((acc, a) => acc + (a.views || 0), 0),
     [artworks]
   );
   const yearSpan = useMemo(() => {
@@ -131,7 +163,10 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
   const categoryStats = useMemo(() => {
     const rows = categories
       .map((cat, idx) => {
-        const count = artworks.filter((a) => a.category === cat.id).length;
+        const count =
+          cat.id === 'nevaart_exclusive'
+            ? artworks.filter((a) => isNevaArtExclusiveArtwork(a)).length
+            : artworks.filter((a) => a.category === cat.id).length;
         const rawPct = totalArtworksCount > 0 ? (count / totalArtworksCount) * 100 : 0;
         return {
           id: cat.id,
@@ -143,10 +178,11 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
       })
       .sort((a, b) => b.count - a.count);
 
+    const sumCounts = rows.reduce((acc, r) => acc + r.count, 0) || 1;
     let cumulative = 0;
     return rows.map((row) => {
       const startPct = cumulative;
-      cumulative += totalArtworksCount > 0 ? (row.count / totalArtworksCount) * 100 : 0;
+      cumulative += (row.count / sumCounts) * 100;
       return { ...row, startPct, endPct: cumulative };
     });
   }, [artworks, categories, currentLang, totalArtworksCount]);
@@ -236,10 +272,10 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
   // 3) Chronological / Century Distribution
   const centuryStats = useMemo(() => {
     const bins = [
-      { id: '15c', labelTr: '15. yy', labelEn: '15th c.', eraTr: 'Erken Rönesans & Fetih', eraEn: 'Early Renaissance', min: 1400, max: 1499, count: 0 },
-      { id: '16c', labelTr: '16. yy', labelEn: '16th c.', eraTr: 'Yüksek Rönesans & Kanuni', eraEn: 'High Renaissance', min: 1500, max: 1599, count: 0 },
+      { id: '15c', labelTr: '≤15. yy', labelEn: '≤15th c.', eraTr: 'Erken Rönesans', eraEn: 'Early Renaissance', min: 1000, max: 1499, count: 0 },
+      { id: '16c', labelTr: '16. yy', labelEn: '16th c.', eraTr: 'Yüksek Rönesans', eraEn: 'High Renaissance', min: 1500, max: 1599, count: 0 },
       { id: '17c', labelTr: '17. yy', labelEn: '17th c.', eraTr: 'Barok & Altın Çağ', eraEn: 'Baroque & Golden Age', min: 1600, max: 1699, count: 0 },
-      { id: '18c', labelTr: '18. yy', labelEn: '18th c.', eraTr: 'Lale Devri & Rokoko', eraEn: 'Tulip Era & Rococo', min: 1700, max: 1799, count: 0 },
+      { id: '18c', labelTr: '18. yy', labelEn: '18th c.', eraTr: 'Rokoko & Neoklasik', eraEn: 'Rococo & Neoclassical', min: 1700, max: 1799, count: 0 },
       { id: '19c', labelTr: '19. yy', labelEn: '19th c.', eraTr: 'Empresyonizm & Ukiyo-e', eraEn: 'Impressionism & Ukiyo-e', min: 1800, max: 1899, count: 0 },
       { id: '20c', labelTr: '20.–21. yy', labelEn: '20th–21st c.', eraTr: 'Modern & Çağdaş', eraEn: 'Modern & Contemporary', min: 1900, max: 2030, count: 0 },
     ];
@@ -315,6 +351,34 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
             ? 'Koleksiyondaki tüm eserlerin disiplin, algısal renk spektrumu, yüzyıl ve coğrafi köken dağılımlarının gerçek zamanlı analizi.'
             : 'Real-time analytics of curatorial disciplines, perceptual color spectrums, centuries, and cultural origins across the entire collection.'}
         </p>
+
+        {/* Live Museum API Sync Status Strip (500,000 Fixed Federated Index + Live Streamed Count) */}
+        <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E8E2D9] shadow-2xs text-[11px] font-mono text-stone-700">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-stone-900">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>
+              {currentLang === 'tr'
+                ? `${liveCatalogTelemetry.indexedTotal.toLocaleString('tr-TR')} Canlı Müze İndeksi`
+                : `${liveCatalogTelemetry.indexedTotal.toLocaleString('en-US')} Live Museum Index`}
+            </span>
+          </span>
+          <span className="text-stone-300">·</span>
+          <span>
+            {liveSourceStats.totalLocal} {currentLang === 'tr' ? 'Arşiv' : 'Archive'}
+          </span>
+          <span className="text-stone-300">+</span>
+          <span className={liveSourceStats.exclusive > 0 ? 'text-[#9A7137] font-bold' : 'text-stone-500'}>
+            ✦ {liveSourceStats.exclusive} {currentLang === 'tr' ? "NevaArt'a Özel" : 'NevaArt Exclusive'}
+          </span>
+          <span className="text-stone-300">+</span>
+          <span className="text-emerald-700 font-bold">
+            {liveSourceStats.totalLive} {currentLang === 'tr' ? 'Anlık Akan' : 'Streamed'}
+          </span>
+          <span className="text-stone-300">·</span>
+          <span className="text-[10px] text-stone-500">
+            4 API (AIC · CMA · V&amp;A · Met)
+          </span>
+        </div>
       </div>
 
       {/* 6 Refined Telemetry Cards */}
@@ -326,11 +390,15 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
             </span>
             <Layers className="w-4 h-4 text-[#9A7137]" />
           </div>
-          <div className="text-3xl font-serif font-semibold text-stone-900 tabular-nums">
-            {totalArtworksCount}
+          <div className="text-2xl sm:text-[26px] font-serif font-semibold text-stone-900 tabular-nums leading-9">
+            {(liveCatalogTelemetry.indexedTotal + liveSourceStats.totalLocal + liveSourceStats.exclusive).toLocaleString(
+              currentLang === 'tr' ? 'tr-TR' : 'en-US'
+            )}
           </div>
-          <span className="text-[11px] text-stone-500 font-mono mt-1.5 block">
-            {categories.length} {currentLang === 'tr' ? 'Küratöryel Disiplin' : 'Disciplines'}
+          <span className="text-[10px] text-stone-500 font-mono mt-1.5 block">
+            {currentLang === 'tr'
+              ? `${liveCatalogTelemetry.indexedTotal.toLocaleString('tr-TR')} Canlı · ${totalArtworksCount} Yüklü`
+              : `${liveCatalogTelemetry.indexedTotal.toLocaleString('en-US')} Live · ${totalArtworksCount} Loaded`}
           </span>
         </div>
 
@@ -345,7 +413,7 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
             {uniqueArtistsCount}
           </div>
           <span className="text-[11px] text-stone-500 font-mono mt-1.5 block">
-            {currentLang === 'tr' ? 'Osmanlı & Dünya Ustası' : 'Ottoman & World Masters'}
+            {currentLang === 'tr' ? 'Usta & Bağımsız Sanatçı' : 'Master & Independent Artists'}
           </span>
         </div>
 
@@ -360,7 +428,7 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
             {totalQuotesCount}
           </div>
           <span className="text-[11px] text-stone-500 font-mono mt-1.5 block">
-            {currentLang === 'tr' ? 'Türk, Osmanlı & Dünya' : 'Verified Master Quotes'}
+            {currentLang === 'tr' ? 'Sanatçı & Düşünür Alıntısı' : 'Verified Artist Quotes'}
           </span>
         </div>
 
@@ -382,15 +450,15 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
         <div className="group bg-white border border-[#E8E2D9] hover:border-[#C59B5F] p-5 rounded-2xl shadow-xs transition-all duration-300 hover:-translate-y-0.5">
           <div className="flex items-center justify-between mb-2.5">
             <span className="text-[10px] uppercase font-mono tracking-wider text-stone-500">
-              {currentLang === 'tr' ? 'Küratör Seçkisi' : 'Curator Picks'}
+              {currentLang === 'tr' ? 'Görüntülenme' : 'Total Views'}
             </span>
-            <Palette className="w-4 h-4 text-[#9A7137]" />
+            <Eye className="w-4 h-4 text-[#9A7137]" />
           </div>
-          <div className="text-3xl font-serif font-semibold text-stone-900 tabular-nums">
-            {curatorPicksCount}
+          <div className="text-2xl sm:text-[26px] font-serif font-semibold text-stone-900 tabular-nums leading-9">
+            {totalViews.toLocaleString(currentLang === 'tr' ? 'tr-TR' : 'en-US')}
           </div>
           <span className="text-[11px] text-stone-500 font-mono mt-1.5 block">
-            {currentLang === 'tr' ? 'Öne Çıkarılan Başyapıt' : 'Curated Masterpieces'}
+            {currentLang === 'tr' ? 'Toplam Eser Görüntülenme' : 'Total Artwork Views'}
           </span>
         </div>
 
@@ -405,7 +473,7 @@ export const AnalyticsSection: React.FC<AnalyticsSectionProps> = ({
             {yearSpan.min}–{yearSpan.max}
           </div>
           <span className="text-[11px] text-stone-400 font-mono mt-1.5 block">
-            {yearSpan.centuries} {currentLang === 'tr' ? 'Yüzyıllık Sanat Tarihi' : 'Centuries Archived'}
+            {yearSpan.centuries} {currentLang === 'tr' ? 'Yüzyıllık Sanat Arşivi' : 'Centuries Archived'}
           </span>
         </div>
       </div>

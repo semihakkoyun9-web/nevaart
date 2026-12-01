@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { translations } from '../data/i18n';
 import { EXHIBITION_VENUES, ExhibitionVenue } from '../data/exhibitionVenues';
+import { Artwork } from '../types';
+import { LiveMuseumQuery } from '../services/liveMuseumApi';
 import {
   X,
   MapPin,
@@ -10,11 +12,16 @@ import {
   Navigation,
   Search,
   Globe,
+  Compass,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 
 interface ExhibitionMapModalProps {
   currentLang: 'tr' | 'en';
   onClose: () => void;
+  artworks: Artwork[];
+  onLoadMoreFromMuseum: (query?: string | LiveMuseumQuery, options?: { silent?: boolean }) => Promise<number>;
 }
 
 type RegionFilter = 'all' | 'turkey' | 'europe' | 'america';
@@ -22,11 +29,41 @@ type RegionFilter = 'all' | 'turkey' | 'europe' | 'america';
 export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
   currentLang,
   onClose,
+  artworks,
+  onLoadMoreFromMuseum,
 }) => {
   const t = translations[currentLang];
   const [selectedVenue, setSelectedVenue] = useState<ExhibitionVenue>(EXHIBITION_VENUES[0]);
   const [regionFilter, setRegionFilter] = useState<RegionFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isRefreshingLive, setIsRefreshingLive] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState('');
+
+  const sourceByVenue: Record<string, 'aic' | 'cma' | 'met' | 'vam'> = {
+    'met-ny': 'met',
+    'cma-ohio': 'cma',
+    'artic-chicago': 'aic',
+    'vam-london': 'vam',
+  };
+  const liveCountForVenue = (venue: ExhibitionVenue) => {
+    const source = sourceByVenue[venue.id];
+    return source ? artworks.filter((art) => art.sourceMuseum === source).length : 0;
+  };
+
+  const refreshLiveMuseums = async () => {
+    setIsRefreshingLive(true);
+    setRefreshMessage('');
+    try {
+      const added = await onLoadMoreFromMuseum({ source: 'all', limitPerMuseum: 5 }, { silent: true });
+      setRefreshMessage(currentLang === 'tr'
+        ? `${added} yeni eser canlı müze API’lerinden yüklendi.`
+        : `${added} new works loaded from live museum APIs.`);
+    } catch {
+      setRefreshMessage(currentLang === 'tr' ? 'Canlı müzelere şu an bağlanılamadı.' : 'Could not reach live museums.');
+    } finally {
+      setIsRefreshingLive(false);
+    }
+  };
 
   const regionCounts = useMemo(
     () => ({
@@ -61,154 +98,233 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-      <div className="relative bg-[#FAF8F5] border border-[#E8E2D9] w-full max-w-5xl max-h-[92vh] overflow-y-auto shadow-2xl rounded-xs">
-        {/* Header */}
-        <div className="sticky top-0 z-20 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E8E2D9] px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#78350F]" />
-              <h2 className="font-serif text-xl font-semibold text-stone-900">
-                {t.navExhibitions} & Google Maps
-              </h2>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-stone-900 text-amber-200 font-semibold">
-              <Globe className="w-3 h-3" />
-              {EXHIBITION_VENUES.length}{' '}
-              {currentLang === 'tr' ? 'Dünya Müzesi' : 'World Museums'}
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label={currentLang === 'tr' ? 'Kapat' : 'Close'}
-            className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <div
+      className="fixed inset-0 z-[60] overflow-y-auto bg-black/70 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-200"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {/* Sculptural Obsidian & Brushed Gold Outer Pavilion Frame (Organic Curved Silhouette — Not a Plain Box) */}
+      <div className="relative w-full max-w-6xl max-h-[92vh] rounded-[34px] sm:rounded-[48px] p-[6px] sm:p-2.5 bg-gradient-to-br from-[#2A2218] via-[#151311] to-[#261F17] border border-[#C59B5F]/65 shadow-[0_32px_90px_rgba(0,0,0,0.68)] overflow-hidden flex flex-col">
+        {/* Inner Antique Parchment Studio Shell */}
+        <div className="relative bg-[#F8F3EA] rounded-[28px] sm:rounded-[40px] overflow-y-auto flex-1 border border-[#E5D7BE]/80">
+          {/* Artistic Cartographic Obsidian Header Band with Decorative Compass Rose & Meridian Arcs */}
+          <div className="sticky top-0 z-30 bg-gradient-to-r from-[#161412] via-[#201B15] to-[#161412] text-[#FAF6EE] px-5 sm:px-8 py-4 sm:py-5 border-b border-[#C59B5F]/40 overflow-hidden">
+            {/* Subtle Decorative Cartography Watermark SVG */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 600 120"
+              className="absolute inset-0 w-full h-full opacity-[0.14] pointer-events-none"
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <g fill="none" stroke="#E3C289" strokeWidth="1">
+                <circle cx="520" cy="60" r="95" strokeDasharray="3 5" />
+                <circle cx="520" cy="60" r="62" />
+                <path d="M520 5 L520 115 M465 60 L575 60" />
+                <path d="M490 30 L550 90 M550 30 L490 90" strokeOpacity="0.55" />
+                <path d="M0 95 Q160 15 340 70 T600 35" strokeDasharray="4 6" />
+                <path d="M0 30 Q200 110 420 25 T600 85" strokeOpacity="0.45" />
+              </g>
+            </svg>
 
-        {/* Content */}
-        <div className="p-5 sm:p-7">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-            {/* Left list of venues (5 cols) */}
-            <div className="md:col-span-5 flex flex-col gap-3">
-              {/* Region filter pills */}
-              <div className="flex flex-wrap gap-1.5">
-                {regionTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setRegionFilter(tab.id)}
-                    className={`px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider rounded-full border transition-all cursor-pointer ${
-                      regionFilter === tab.id
-                        ? 'bg-[#111113] text-white border-[#111113]'
-                        : 'bg-white text-stone-600 border-[#E8E2D9] hover:border-stone-400'
-                    }`}
-                  >
-                    {currentLang === 'tr' ? tab.labelTr : tab.labelEn}
-                  </button>
-                ))}
-              </div>
-
-              {/* Compact search */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={
-                    currentLang === 'tr'
-                      ? 'Müze, şehir veya ülke ara...'
-                      : 'Search museum, city, or country...'
-                  }
-                  className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-[#E8E2D9] focus:border-stone-900 rounded outline-none transition-colors"
-                />
-              </div>
-
-              {/* Scrollable museum list */}
-              <div className="max-h-[220px] md:max-h-[440px] overflow-y-auto pr-1 space-y-2.5">
-                {filteredVenues.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-stone-500 bg-white border border-[#E8E2D9] rounded-xs">
-                    {currentLang === 'tr'
-                      ? 'Aramanızla eşleşen müze bulunamadı.'
-                      : 'No museums matched your search.'}
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#241E17] border border-[#C59B5F]/75 flex items-center justify-center text-[#E3C289] shadow-inner shrink-0">
+                  <Compass className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.24em] text-[#E3C289]">
+                      {currentLang === 'tr' ? 'Küratoryel Dünya Atlası' : 'Curatorial World Atlas'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[9px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#C59B5F]/20 border border-[#C59B5F]/50 text-[#F3DEB3]">
+                      <Globe className="w-2.5 h-2.5" />
+                      {EXHIBITION_VENUES.length} {currentLang === 'tr' ? 'Müze' : 'Museums'}
+                    </span>
                   </div>
-                ) : (
-                  filteredVenues.map((v) => {
-                    const isActive = selectedVenue.id === v.id;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => setSelectedVenue(v)}
-                        className={`w-full text-left p-3.5 border rounded-xs transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-white border-[#78350F] shadow-sm ring-1 ring-[#78350F]/15'
-                            : 'bg-white/60 border-[#E8E2D9] hover:bg-white'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-[11px] text-stone-500 font-mono mb-1">
-                          <span>
-                            {v.city}, {v.country}
-                          </span>
-                          {v.featuredCount ? (
-                            <span className="text-[10px] bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-amber-900 font-semibold">
-                              {v.featuredCount} {currentLang === 'tr' ? 'Eser' : 'Works'}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] bg-stone-100 px-1.5 py-0.5 rounded text-stone-600">
-                              {currentLang === 'tr' ? 'Kalıcı' : 'Permanent'}
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="font-serif text-[15px] font-semibold text-stone-900 leading-snug">
-                          {v.name}
-                        </h4>
-                        <p className="text-xs text-[#78350F] font-medium mt-1 truncate">
-                          {currentLang === 'tr' ? v.exhibitionTitle : v.exhibitionTitleEn}
-                        </p>
-                      </button>
-                    );
-                  })
-                )}
+                  <h2 className="font-serif text-lg sm:text-2xl font-semibold text-white leading-tight truncate mt-0.5">
+                    {t.navExhibitions} &amp; {currentLang === 'tr' ? 'Sanat Rotaları' : 'Art Routes'}
+                  </h2>
+                </div>
               </div>
-            </div>
 
-            {/* Right Map Canvas & Details (7 cols) */}
-            <div className="md:col-span-7 bg-white border border-[#E8E2D9] p-5 flex flex-col justify-between shadow-xs">
-              <div>
-                {/* Embedded Google Maps Iframe */}
-                <div className="w-full h-48 sm:h-60 bg-stone-200 border border-stone-300 rounded overflow-hidden relative mb-4">
-                  <iframe
-                    key={selectedVenue.id}
-                    title={selectedVenue.name}
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    loading="lazy"
-                    src={`https://maps.google.com/maps?q=${selectedVenue.lat},${selectedVenue.lng}&z=15&output=embed`}
+              <button
+                onClick={onClose}
+                aria-label={currentLang === 'tr' ? 'Kapat' : 'Close'}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#C59B5F] text-stone-200 hover:text-[#111113] border border-white/15 flex items-center justify-center transition-all cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Main Asymmetric Artistic Pavilion Body */}
+          <div className="p-4 sm:p-7 lg:p-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+              {/* Left Rail: Sculpted Museum Passport Cards (5 cols) */}
+              <div className="lg:col-span-5 flex flex-col gap-3.5">
+                {/* Antique Ink Region Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {regionTabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setRegionFilter(tab.id)}
+                      className={`px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider rounded-full border transition-all cursor-pointer ${
+                        regionFilter === tab.id
+                          ? 'bg-[#161412] text-[#E3C289] border-[#C59B5F] shadow-sm font-semibold'
+                          : 'bg-white/80 text-stone-700 border-[#DFD2BC] hover:border-[#9A7137] hover:bg-white'
+                      }`}
+                    >
+                      {currentLang === 'tr' ? tab.labelTr : tab.labelEn}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Rounded Atelier Search */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#9A7137] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={
+                      currentLang === 'tr'
+                        ? 'Müze, şehir veya ülke ara...'
+                        : 'Search museum, city, or country...'
+                    }
+                    className="w-full pl-9 pr-4 py-2.5 text-xs bg-white/90 border border-[#DFD2BC] focus:border-[#161412] rounded-full outline-none transition-colors shadow-2xs"
                   />
                 </div>
 
-                <div className="space-y-3">
+                <div className="rounded-2xl border border-[#E5D7BE] bg-white/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <p className="text-[11px] text-stone-600 leading-relaxed">
+                    {currentLang === 'tr'
+                      ? `${artworks.filter((art) => ['aic', 'cma', 'met', 'vam'].includes(art.sourceMuseum || '')).length} canlı eser harita müzeleriyle eşleştirildi.`
+                      : `${artworks.filter((art) => ['aic', 'cma', 'met', 'vam'].includes(art.sourceMuseum || '')).length} live works are matched to museums on the map.`}
+                  </p>
+                  <button type="button" onClick={refreshLiveMuseums} disabled={isRefreshingLive} className="shrink-0 px-3 py-2 rounded-full bg-[#161412] text-[#E3C289] text-[10px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer">
+                    <RefreshCw className={`w-3 h-3 ${isRefreshingLive ? 'animate-spin' : ''}`} />
+                    {isRefreshingLive ? (currentLang === 'tr' ? 'Yükleniyor…' : 'Loading…') : (currentLang === 'tr' ? 'Canlı müzeleri yenile' : 'Refresh live museums')}
+                  </button>
+                  {refreshMessage && <span role="status" className="basis-full text-[10px] text-stone-500">{refreshMessage}</span>}
+                </div>
+
+                {/* Scrollable Sculpted Museum Passport List */}
+                <div className="max-h-[240px] lg:max-h-[470px] overflow-y-auto pr-1 space-y-2.5">
+                  {filteredVenues.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-stone-500 bg-white/80 border border-[#DFD2BC] rounded-2xl">
+                      {currentLang === 'tr'
+                        ? 'Aramanızla eşleşen müze bulunamadı.'
+                        : 'No museums matched your search.'}
+                    </div>
+                  ) : (
+                    filteredVenues.map((v) => {
+                      const isActive = selectedVenue.id === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setSelectedVenue(v)}
+                          className={`group w-full text-left p-4 rounded-2xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${
+                            isActive
+                              ? 'bg-gradient-to-br from-[#171411] via-[#1E1914] to-[#13110E] text-[#FAF6EE] border-[#C59B5F] shadow-lg ring-1 ring-[#C59B5F]/30'
+                              : 'bg-white/75 hover:bg-white text-stone-900 border-[#E5D7BE] hover:border-[#C59B5F]/75 shadow-2xs'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-mono mb-1">
+                            <span className={`inline-flex items-center gap-1 ${isActive ? 'text-[#E3C289]' : 'text-stone-500'}`}>
+                              <MapPin className="w-3 h-3" />
+                              {v.city}, {v.country}
+                            </span>
+                            {liveCountForVenue(v) > 0 ? (
+                              <span className={`text-[9px] px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-[#C59B5F] text-[#111113]' : 'bg-emerald-50 border border-emerald-200 text-emerald-900'}`}>
+                                {liveCountForVenue(v)} {currentLang === 'tr' ? 'canlı eser' : 'live works'}
+                              </span>
+                            ) : v.featuredCount ? (
+                              <span
+                                className={`text-[9px] px-2 py-0.5 rounded-full font-semibold ${
+                                  isActive
+                                    ? 'bg-[#C59B5F] text-[#111113]'
+                                    : 'bg-amber-50 border border-amber-200 text-amber-900'
+                                }`}
+                              >
+                                {v.featuredCount} {currentLang === 'tr' ? 'Eser' : 'Works'}
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-[9px] px-2 py-0.5 rounded-full ${
+                                  isActive
+                                    ? 'bg-white/10 text-stone-300'
+                                    : 'bg-stone-100 text-stone-600'
+                                }`}
+                              >
+                                {currentLang === 'tr' ? 'Kalıcı' : 'Permanent'}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className={`font-serif text-[15px] font-semibold leading-snug ${isActive ? 'text-white' : 'text-stone-900'}`}>
+                            {v.name}
+                          </h4>
+                          <p className={`text-xs mt-1 truncate ${isActive ? 'text-stone-300' : 'text-[#8C5B2A]'}`}>
+                            {currentLang === 'tr' ? v.exhibitionTitle : v.exhibitionTitleEn}
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Right Stage: Classical Arched Gallery Window for Map + Sculpted Dossier (7 cols) */}
+              <div className="lg:col-span-7 flex flex-col gap-5">
+                {/* Architectural Arch-Framed Interactive Map Viewport */}
+                <div className="relative pt-4">
+                  {/* Floating Brass Compass Crest atop the Arch */}
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#161412] border border-[#C59B5F] text-[#E3C289] text-[10px] font-mono tracking-wider shadow-lg inline-flex items-center gap-2 whitespace-nowrap">
+                    <Sparkles className="w-3 h-3" />
+                    <span>
+                      {selectedVenue.lat.toFixed(3)}° N · {selectedVenue.lng.toFixed(3)}° E
+                    </span>
+                  </div>
+
+                  {/* Arched Museum Window Frame (rounded-t-[120px] architectural curve!) */}
+                  <div className="relative p-2 bg-gradient-to-b from-[#C59B5F]/70 via-[#DFD0B5] to-[#C59B5F]/50 rounded-t-[96px] sm:rounded-t-[136px] rounded-b-[28px] shadow-[0_22px_50px_-14px_rgba(24,18,12,0.34)]">
+                    <div className="relative w-full h-56 sm:h-72 rounded-t-[88px] sm:rounded-t-[128px] rounded-b-[22px] overflow-hidden bg-stone-200 border border-white/60">
+                      <iframe
+                        key={selectedVenue.id}
+                        title={selectedVenue.name}
+                        width="100%"
+                        height="100%"
+                        style={{ border: 0 }}
+                        loading="lazy"
+                        src={`https://maps.google.com/maps?q=${selectedVenue.lat},${selectedVenue.lng}&z=15&output=embed`}
+                      />
+                      {/* Subtle Golden Gallery Rim Overlay */}
+                      <div className="pointer-events-none absolute inset-0 rounded-t-[88px] sm:rounded-t-[128px] rounded-b-[22px] ring-1 ring-inset ring-black/15" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Curatorial Exhibition Dossier Card */}
+                <div className="bg-white/95 border border-[#E5D7BE] rounded-[26px] p-5 sm:p-6 shadow-xs space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 text-xs text-[#78350F] font-mono">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] text-[#8C5B2A] font-mono bg-[#FAF5EB] border border-[#E5D7BE] px-3 py-1 rounded-full">
                       <Calendar className="w-3.5 h-3.5" />
                       <span>
                         {currentLang === 'tr' ? selectedVenue.dates : selectedVenue.datesEn}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 bg-stone-100 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-stone-600 bg-stone-100 px-3 py-1 rounded-full">
                       {selectedVenue.city} · {selectedVenue.country}
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="font-serif text-2xl text-stone-900 font-semibold leading-tight">
+                    <h3 className="font-serif text-2xl sm:text-[26px] text-stone-900 font-semibold leading-tight">
                       {selectedVenue.name}
                     </h3>
-                    <p className="text-sm text-[#78350F] font-medium mt-1">
+                    <p className="text-sm text-[#8C5B2A] font-medium mt-1">
                       {currentLang === 'tr'
                         ? selectedVenue.exhibitionTitle
                         : selectedVenue.exhibitionTitleEn}
@@ -216,48 +332,48 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
                   </div>
 
                   <div className="flex items-start gap-2 text-xs text-stone-600">
-                    <Building2 className="w-4 h-4 text-stone-400 shrink-0 mt-0.5" />
+                    <Building2 className="w-4 h-4 text-[#9A7137] shrink-0 mt-0.5" />
                     <span>{selectedVenue.address}</span>
                   </div>
 
-                  <div className="p-3.5 bg-[#FAF8F5] border border-stone-200 rounded text-xs text-stone-700 leading-relaxed">
-                    <strong className="block text-stone-900 mb-1">
-                      {currentLang === 'tr' ? 'Müze & Koleksiyon Notu:' : 'Museum & Collection Note:'}
+                  <div className="p-4 bg-[#FAF6EE] border-l-2 border-[#C59B5F] rounded-r-2xl text-xs text-stone-700 leading-relaxed">
+                    <strong className="block text-stone-900 font-serif text-sm mb-1">
+                      {currentLang === 'tr' ? 'Küratör & Koleksiyon Notu' : 'Curator & Collection Note'}
                     </strong>
                     {currentLang === 'tr'
                       ? selectedVenue.curatorNotes
                       : selectedVenue.curatorNotesEn}
                   </div>
-                </div>
-              </div>
 
-              {/* Action Links */}
-              <div className="mt-6 pt-4 border-t border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span className="font-mono text-[11px] text-stone-500">
-                  {currentLang === 'tr' ? 'Koordinat' : 'Coordinates'}:{' '}
-                  {selectedVenue.lat.toFixed(4)}°, {selectedVenue.lng.toFixed(4)}°
-                </span>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <a
-                    href={selectedVenue.website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full sm:w-auto px-3.5 py-2 bg-white hover:bg-stone-50 text-stone-800 border border-stone-300 text-xs font-medium rounded flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>{currentLang === 'tr' ? 'Resmi Müze Sitesi' : 'Official Website'}</span>
-                  </a>
-                  <a
-                    href={`https://maps.google.com/?q=${selectedVenue.lat},${selectedVenue.lng}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full sm:w-auto px-4 py-2 bg-[#111113] hover:bg-stone-800 text-white text-xs font-medium rounded flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Navigation className="w-3.5 h-3.5" />
-                    <span>
-                      {currentLang === 'tr' ? "Google Maps'te Aç" : 'Open in Google Maps'}
-                    </span>
-                  </a>
+                  {liveCountForVenue(selectedVenue) > 0 && (
+                    <div className="px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs text-emerald-900">
+                      {currentLang === 'tr'
+                        ? `Canlı API’den ${liveCountForVenue(selectedVenue)} eser şu an bu müzeyle eşleşiyor.`
+                        : `${liveCountForVenue(selectedVenue)} works from the live API are currently matched to this museum.`}
+                    </div>
+                  )}
+
+                  {/* Sculpted Pill Action Row */}
+                  <div className="pt-3 border-t border-[#EFE7D8] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <a
+                      href={selectedVenue.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full sm:w-auto px-4 py-2.5 bg-[#FAF8F5] hover:bg-stone-100 text-stone-800 border border-[#DFD2BC] text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#9A7137]" />
+                      <span>{currentLang === 'tr' ? 'Resmi Müze Sitesi' : 'Official Museum Site'}</span>
+                    </a>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${selectedVenue.lat},${selectedVenue.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full sm:w-auto px-5 py-2.5 bg-[#161412] hover:bg-black text-[#E3C289] border border-[#C59B5F]/70 text-xs font-semibold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                    >
+                      <Navigation className="w-3.5 h-3.5" />
+                      <span>{currentLang === 'tr' ? "Google Maps'te Rotayı Aç" : 'Open Route in Google Maps'}</span>
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>

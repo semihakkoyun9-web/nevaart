@@ -9,6 +9,8 @@ export interface ArtQuote {
   year: string;
   commentTr: string;
   commentEn: string;
+  liveUrl?: string;
+  liveSource?: string;
 }
 
 export const artQuotes: ArtQuote[] = [

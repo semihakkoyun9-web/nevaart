@@ -17,7 +17,7 @@ export interface LocalizedArtworkContent {
 }
 
 const CATEGORY_MAP: Record<string, { tr: string; en: string }> = {
-  turkish_ottoman: { tr: 'Türk & Osmanlı Başyapıtları', en: 'Turkish & Ottoman Masterpieces' },
+  turkish_ottoman: { tr: 'Anadolu & Klasik Doğu Sanatı', en: 'Anatolian & Classical Eastern Art' },
   renaissance: { tr: 'Rönesans & Klasik Ustalar', en: 'Renaissance & Old Masters' },
   illustration: { tr: 'Empresyonizm & Ukiyo-e', en: 'Impressionism & Ukiyo-e' },
   street: { tr: 'Portre & Günlük Yaşam', en: 'Portraits & Daily Life' },

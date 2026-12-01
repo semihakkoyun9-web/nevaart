@@ -2,11 +2,19 @@ import { Artwork, ArtworkCategory } from '../types';
 
 export const expandedCategories: ArtworkCategory[] = [
   {
+    id: 'nevaart_exclusive',
+    nameTr: "NevaArt'a Özel",
+    nameEn: 'NevaArt Exclusive',
+    descriptionTr: 'Yalnızca NevaArt üzerinde yayınlanan bağımsız sanatçı eserleri, çağdaş üretimler ve müze dışı özgün çalışmalar.',
+    descriptionEn: 'Original works published exclusively on NevaArt by independent artists — not housed in external museums.',
+    count: 0,
+  },
+  {
     id: 'turkish_ottoman',
-    nameTr: 'Türk & Osmanlı Başyapıtları',
-    nameEn: 'Turkish & Ottoman Masterpieces',
-    descriptionTr: 'Osman Hamdi Bey, Şeker Ahmet Paşa, Hoca Ali Rıza, Levni, Matrakçı Nasuh, Halil Paşa, Şevket Dağ, Kanuni Tuğrası ve İznik çini mirası.',
-    descriptionEn: 'The rich Ottoman and Turkish art tradition from imperial miniatures, tughras, and Iznik tiles to modern painting.',
+    nameTr: 'Anadolu & Klasik Doğu Sanatı',
+    nameEn: 'Anatolian & Classical Eastern Art',
+    descriptionTr: 'Osman Hamdi Bey, Şeker Ahmet Paşa, Hoca Ali Rıza, Levni, Matrakçı Nasuh, Halil Paşa, Şevket Dağ, hat ve çini mirası.',
+    descriptionEn: 'Rich Anatolian and classical Eastern heritage from miniatures, calligraphy, and Iznik ceramics to modern painting.',
     count: 48,
   },
   {

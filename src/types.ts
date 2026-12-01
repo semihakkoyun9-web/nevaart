@@ -53,10 +53,13 @@ export interface Artwork {
   artist: string;
   artistBioTr: string;
   artistBioEn: string;
-  category: 'digital' | 'street' | 'illustration' | 'concept' | 'architecture' | 'turkish_ottoman' | 'renaissance' | string;
+  category: 'digital' | 'street' | 'illustration' | 'concept' | 'architecture' | 'turkish_ottoman' | 'renaissance' | 'nevaart_exclusive' | string;
   originTr?: string;
   originEn?: string;
-  region?: 'turkish_ottoman' | 'european' | 'asian' | 'american' | 'middle_eastern' | 'world';
+  region?: 'turkish_ottoman' | 'european' | 'asian' | 'american' | 'middle_eastern' | 'world' | 'nevaart';
+  sourceMuseum?: 'local' | 'aic' | 'cma' | 'met' | 'vam' | 'nevaart';
+  isNevaArtExclusive?: boolean;
+  externalUrl?: string;
   year: number;
   mediumTr: string;
   mediumEn: string;
