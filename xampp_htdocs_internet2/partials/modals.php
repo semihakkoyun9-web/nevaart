@@ -524,6 +524,119 @@ $firstVenue = $venues[0] ?? null;
             <p id="upload-detected-dims" class="text-xs text-stone-600 font-mono">
               Ölçü: 60 × 90 cm
             </p>
+
+            <!-- Etkileşimli PHP GD Görsel İşleme & Boyutlandırma Kontrolleri -->
+            <div class="mt-3 p-3 bg-stone-50 border border-[#E8E2D9] rounded-lg text-left max-w-lg mx-auto space-y-2.5">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-1.5">
+                <span class="text-[11px] font-mono uppercase tracking-wider font-semibold text-stone-800">
+                  Görsel İşleme &amp; Boyutlandırma (PHP GD)
+                </span>
+                <button
+                  type="button"
+                  onclick="NevaApp.resetUploadImageOptions()"
+                  class="text-[10px] font-mono text-stone-500 hover:text-stone-900 underline cursor-pointer"
+                >
+                  Sıfırla
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <!-- Kırpma Oranı -->
+                <div>
+                  <label class="block text-[10px] font-mono uppercase text-stone-500 mb-1">Kırpma Oranı (Crop)</label>
+                  <select
+                    id="upload-opt-crop"
+                    onchange="NevaApp.updateUploadImageOptions()"
+                    class="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E8E2D9] rounded outline-none focus:border-stone-900"
+                  >
+                    <option value="original" selected>Orijinal Oran (Kesmesiz)</option>
+                    <option value="1:1">1:1 (Kare)</option>
+                    <option value="4:3">4:3 (Klasik Tablo)</option>
+                    <option value="16:9">16:9 (Geniş Sergi)</option>
+                    <option value="3:4">3:4 (Dikey Portre)</option>
+                  </select>
+                </div>
+
+                <!-- Yeniden Boyutlandırma -->
+                <div>
+                  <label class="block text-[10px] font-mono uppercase text-stone-500 mb-1">Maks. Genişlik (Orantılı)</label>
+                  <select
+                    id="upload-opt-width"
+                    onchange="NevaApp.updateUploadImageOptions()"
+                    class="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E8E2D9] rounded outline-none focus:border-stone-900"
+                  >
+                    <option value="600">600 px (Hafif Web)</option>
+                    <option value="800">800 px (Standart Galeri)</option>
+                    <option value="1200" selected>1200 px (Yüksek Çözünürlük)</option>
+                    <option value="1600">1600 px (4K Arşiv)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center pt-0.5">
+                <!-- Döndürme -->
+                <div>
+                  <label class="block text-[10px] font-mono uppercase text-stone-500 mb-1">Yön / Döndürme</label>
+                  <div class="flex gap-1.5">
+                    <button
+                      type="button"
+                      onclick="NevaApp.rotateUploadImage(-90)"
+                      class="flex-1 px-2 py-1 text-[11px] bg-white border border-[#E8E2D9] hover:border-stone-900 rounded cursor-pointer"
+                    >
+                      ↺ 90° Sola
+                    </button>
+                    <button
+                      type="button"
+                      onclick="NevaApp.rotateUploadImage(90)"
+                      class="flex-1 px-2 py-1 text-[11px] bg-white border border-[#E8E2D9] hover:border-stone-900 rounded cursor-pointer"
+                    >
+                      ↻ 90° Sağa
+                    </button>
+                  </div>
+                </div>
+
+                <!-- JPEG Kalitesi -->
+                <div>
+                  <div class="flex justify-between text-[10px] font-mono uppercase text-stone-500 mb-1">
+                    <span>JPEG Kalitesi</span>
+                    <span id="upload-opt-quality-val" class="text-stone-800 font-semibold">%88</span>
+                  </div>
+                  <input
+                    id="upload-opt-quality"
+                    type="range"
+                    min="60"
+                    max="95"
+                    step="1"
+                    value="88"
+                    oninput="NevaApp.updateUploadImageOptions()"
+                    class="w-full accent-stone-900 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <!-- Eseri Bozmayan Teknik Seçenekler -->
+              <div class="flex flex-wrap gap-4 pt-1 border-t border-stone-200 text-[11px] text-stone-700">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    id="upload-opt-watermark"
+                    type="checkbox"
+                    checked
+                    onchange="NevaApp.updateUploadImageOptions()"
+                    class="accent-stone-900"
+                  />
+                  <span>Telif Filigranı (Sağ Alt)</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    id="upload-opt-frame"
+                    type="checkbox"
+                    onchange="NevaApp.updateUploadImageOptions()"
+                    class="accent-stone-900"
+                  />
+                  <span>Müze Paspartu Çerçeve (Dış Kenarlık)</span>
+                </label>
+              </div>
+            </div>
             
             <!-- Extracted Palette on the fly -->
             <div class="mt-3 inline-flex flex-col items-center gap-1.5 p-2 bg-stone-50 border border-stone-200 rounded">

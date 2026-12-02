@@ -613,6 +613,24 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
                 <option value="vam">Victoria &amp; Albert Museum (255.045)</option>
                 <option value="met">The Metropolitan Museum of Art (140.768)</option>
               </select>
+
+              <button
+                type="button"
+                onClick={triggerLiveMuseumFetch}
+                disabled={isLoadingMoreMuseum}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black text-white hover:bg-stone-800 disabled:opacity-50 text-[11px] font-semibold transition-all cursor-pointer shadow-xs"
+              >
+                {isLoadingMoreMuseum ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Globe className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>
+                  {isLoadingMoreMuseum
+                    ? (currentLang === 'tr' ? 'Eser Çekiliyor...' : 'Fetching...')
+                    : (currentLang === 'tr' ? "Canlı API'den Eser Çek" : 'Fetch from Live API')}
+                </span>
+              </button>
             </div>
           </div>
         )}

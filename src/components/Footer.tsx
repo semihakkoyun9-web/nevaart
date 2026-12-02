@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { translations } from '../data/i18n';
+import { initialArtworks, initialCategories } from '../data/mockArtworks';
 import { NevaArtLogo } from './NevaArtLogo';
 import { Mail, CheckCircle2, Landmark, Download, MessageCircle, FileText, ExternalLink, Layers } from 'lucide-react';
 
@@ -25,6 +26,63 @@ export const Footer: React.FC<FooterProps> = ({
   const t = translations[currentLang];
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  const getArchiveArtworks = () => {
+    try {
+      const raw = localStorage.getItem('nevaart_exclusive_artworks_v1');
+      const saved = raw ? JSON.parse(raw) : [];
+      const savedList = Array.isArray(saved) ? saved : [];
+      const existingIds = new Set(initialArtworks.map((a) => a.id));
+      return [...savedList.filter((a) => !existingIds.has(a.id)), ...initialArtworks];
+    } catch {
+      return initialArtworks;
+    }
+  };
+
+  const handleExportJson = () => {
+    const artworks = getArchiveArtworks();
+    const payload = {
+      status: 'success',
+      generatedAt: new Date().toISOString(),
+      totalArtworks: artworks.length,
+      categories: initialCategories,
+      artworks,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleExportXml = () => {
+    const artworks = getArchiveArtworks();
+    const escXml = (v: unknown) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const itemsXml = artworks
+      .map(
+        (art) => `  <artwork>
+    <id>${escXml(art.id)}</id>
+    <accession_number>${escXml(art.accessionNumber)}</accession_number>
+    <slug>${escXml(art.slug)}</slug>
+    <title>${escXml(art.title)}</title>
+    <artist>${escXml(art.artist)}</artist>
+    <category>${escXml(art.category)}</category>
+    <year>${escXml(art.year)}</year>
+    <views>${escXml(art.views)}</views>
+    <likes>${escXml(art.likes)}</likes>
+  </artwork>`
+      )
+      .join('\n');
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<nevaart_archive generated_at="${new Date().toISOString()}" total="${artworks.length}">\n${itemsXml}\n</nevaart_archive>`;
+    const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,13 +224,21 @@ export const Footer: React.FC<FooterProps> = ({
               </li>
               <li>
                 <div className="flex items-center gap-2 pt-1">
-                  <a href="http://localhost/nevaart/api.php?action=export_json" target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors font-mono text-[11px] underline">
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="hover:text-amber-400 transition-colors font-mono text-[11px] underline cursor-pointer"
+                  >
                     API (JSON)
-                  </a>
+                  </button>
                   <span className="text-stone-600">/</span>
-                  <a href="http://localhost/nevaart/api.php?action=export_xml" target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors font-mono text-[11px] underline">
+                  <button
+                    type="button"
+                    onClick={handleExportXml}
+                    className="hover:text-amber-400 transition-colors font-mono text-[11px] underline cursor-pointer"
+                  >
                     API (XML)
-                  </a>
+                  </button>
                 </div>
               </li>
               <li>

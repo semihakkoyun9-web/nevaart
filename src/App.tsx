@@ -242,14 +242,65 @@ export default function App() {
     setTimeout(() => setNotification(null), 3500);
   };
 
+  const getPagePath = (page: ActivePage): string => {
+    const map: Record<ActivePage, string> = {
+      home: '/',
+      collection: '/koleksiyon',
+      quotes: '/sozler',
+      favorites: '/favoriler',
+      auth: '/hesap',
+      admin: '/kurator',
+    };
+    return map[page] || '/';
+  };
+
   const navigateTo = (page: ActivePage) => {
     if (page === 'admin' && currentUser?.role !== 'curator') {
       showToast('Küratör paneline yalnızca yetkili Küratör hesapları erişebilir.');
       return;
     }
     setActivePage(page);
+    try {
+      const targetPath = getPagePath(page);
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ page }, '', targetPath);
+      }
+    } catch { }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // SEO Dostu URL senkronizasyonu (ilk açılış ve Tarayıcı Geri/İleri tuşları)
+  useEffect(() => {
+    const syncFromPath = () => {
+      const path = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (path.startsWith('/eser/')) {
+        const slug = decodeURIComponent(path.slice('/eser/'.length));
+        const found = artworks.find((a) => a.slug === slug || String(a.id) === slug);
+        if (found) {
+          setSelectedArtwork(found);
+          return;
+        }
+      } else {
+        setSelectedArtwork(null);
+      }
+      if (path === '/koleksiyon' || path.startsWith('/kategori/')) {
+        setActivePage('collection');
+      } else if (path === '/sozler') {
+        setActivePage('quotes');
+      } else if (path === '/favoriler') {
+        setActivePage('favorites');
+      } else if (path === '/hesap') {
+        setActivePage('auth');
+      } else if (path === '/kurator') {
+        setActivePage('admin');
+      } else {
+        setActivePage('home');
+      }
+    };
+    syncFromPath();
+    window.addEventListener('popstate', syncFromPath);
+    return () => window.removeEventListener('popstate', syncFromPath);
+  }, []);
 
   // --- %100 FIREBASE AUTHENTICATION (Sıfır localStorage Kimlik Saklama) ---
   const handleLogin = async (
@@ -505,6 +556,10 @@ export default function App() {
       }
       return { ...art, views: art.views + 1 };
     });
+    try {
+      const slug = art.slug || String(art.id);
+      window.history.pushState({ page: activePage, eser: slug }, '', `/eser/${encodeURIComponent(slug)}`);
+    } catch { }
   };
 
   const handleLikeArtwork = (id: number) => {
@@ -933,7 +988,12 @@ export default function App() {
           reviews={reviews}
           currentUser={currentUser || GUEST_USER}
           currentLang={currentLang}
-          onClose={() => setSelectedArtwork(null)}
+          onClose={() => {
+            setSelectedArtwork(null);
+            try {
+              window.history.pushState({ page: activePage }, '', getPagePath(activePage));
+            } catch { }
+          }}
           onSelectArtwork={handleSelectArtwork}
           onAddReview={handleAddReview}
           onAskRimAI={() => setRimAiOpenSignal((s) => s + 1)}

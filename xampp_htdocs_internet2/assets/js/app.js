@@ -458,12 +458,27 @@ window.NevaApp = (function () {
   // =========================================================================
   // 3. ESER DETAY MODALI, YAPAY ZEKA PİKSEL ANALİZİ, PDF & WHATSAPP
   // =========================================================================
+  function getPhpBasePath() {
+    const p = window.location.pathname;
+    const idx = p.indexOf('/eser/');
+    if (idx !== -1) return p.slice(0, idx) || '/';
+    const catIdx = p.indexOf('/kategori/');
+    if (catIdx !== -1) return p.slice(0, catIdx) || '/';
+    return p.replace(/\/(index\.php|kategoriler\.php|sozler\.php)$/, '') || '/';
+  }
+
   function openArtworkModal(artworkId) {
     const art = state.artworks.find((a) => Number(a.id) === Number(artworkId));
     if (!art) return;
     state.selectedArtwork = art;
     state.isZoomed = false;
     stopAudioGuide();
+
+    try {
+      const slug = art.slug || String(art.id);
+      const base = getPhpBasePath().replace(/\/+$/, '');
+      window.history.pushState({ eser: slug }, '', `${base}/eser/${encodeURIComponent(slug)}`);
+    } catch { }
 
     // Temel alanları doldur
     setText('detail-accession', art.accessionNumber);
@@ -961,64 +976,188 @@ window.NevaApp = (function () {
     reader.readAsDataURL(file);
   }
 
-  function processUploadImageSource(imageSrc) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = imageSrc;
-    img.onload = () => {
-      const canvas = document.getElementById('upload-hidden-canvas') || document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+  function getUploadImageOptionsFromDom() {
+    const cropEl = document.getElementById('upload-opt-crop');
+    const widthEl = document.getElementById('upload-opt-width');
+    const qualityEl = document.getElementById('upload-opt-quality');
+    const wmEl = document.getElementById('upload-opt-watermark');
+    const frameEl = document.getElementById('upload-opt-frame');
+    const currentRotate = (state.uploadImageOptions && state.uploadImageOptions.rotateDeg) || 0;
 
-      const maxDim = 1200;
-      let width = img.width;
-      let height = img.height;
-      if (width > maxDim) {
-        height = Math.round((height / width) * maxDim);
-        width = maxDim;
+    return {
+      cropRatio: cropEl ? cropEl.value : 'original',
+      maxWidth: widthEl ? Number(widthEl.value) : 1200,
+      rotateDeg: currentRotate,
+      quality: qualityEl ? Number(qualityEl.value) : 88,
+      watermark: wmEl ? wmEl.checked : true,
+      frame: frameEl ? frameEl.checked : false
+    };
+  }
+
+  function renderUploadPreviewCanvas() {
+    if (!state.uploadLoadedImg) return;
+    const img = state.uploadLoadedImg;
+    const opts = state.uploadImageOptions || getUploadImageOptionsFromDom();
+
+    setText('upload-opt-quality-val', `%${opts.quality}`);
+
+    // 1. Rotate into temporary canvas if needed
+    const rad = ((opts.rotateDeg % 360) + 360) % 360;
+    const rotCanvas = document.createElement('canvas');
+    const rotCtx = rotCanvas.getContext('2d');
+    if (!rotCtx) return;
+
+    if (rad === 90 || rad === 270) {
+      rotCanvas.width = img.height;
+      rotCanvas.height = img.width;
+    } else {
+      rotCanvas.width = img.width;
+      rotCanvas.height = img.height;
+    }
+    rotCtx.save();
+    rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+    rotCtx.rotate((rad * Math.PI) / 180);
+    rotCtx.drawImage(img, -img.width / 2, -img.height / 2);
+    rotCtx.restore();
+
+    // 2. Center-crop by selected aspect ratio
+    const origW = rotCanvas.width;
+    const origH = rotCanvas.height;
+    const ratioMap = { '1:1': 1, '4:3': 4 / 3, '16:9': 16 / 9, '3:4': 3 / 4 };
+    let cropX = 0;
+    let cropY = 0;
+    let cropW = origW;
+    let cropH = origH;
+
+    if (ratioMap[opts.cropRatio]) {
+      const targetRatio = ratioMap[opts.cropRatio];
+      const srcRatio = origW / origH;
+      if (srcRatio > targetRatio) {
+        cropW = Math.round(origH * targetRatio);
+        cropX = Math.floor((origW - cropW) / 2);
+      } else if (srcRatio < targetRatio) {
+        cropH = Math.round(origW / targetRatio);
+        cropY = Math.floor((origH - cropH) / 2);
       }
-      canvas.width = width;
-      canvas.height = height;
+    }
 
-      ctx.drawImage(img, 0, 0, width, height);
+    // 3. Proportional resize
+    const maxDim = Math.max(320, Math.min(2400, opts.maxWidth || 1200));
+    let newW = cropW;
+    let newH = cropH;
+    if (newW > maxDim) {
+      newH = Math.max(1, Math.round((cropH / cropW) * maxDim));
+      newW = maxDim;
+    }
 
-      // PHP GD-style Watermark Ribbon
+    const pad = opts.frame ? Math.max(16, Math.round(newW * 0.025)) : 0;
+    const canvasW = newW + pad * 2;
+    const canvasH = newH + pad * 2;
+
+    const canvas = document.getElementById('upload-hidden-canvas') || document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+
+    if (opts.frame) {
+      ctx.fillStyle = '#FAF8F5';
+      ctx.fillRect(0, 0, canvasW, canvasH);
+      ctx.strokeStyle = '#D6CEBE';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pad - 0.5, pad - 0.5, newW + 1, newH + 1);
+    }
+
+    ctx.drawImage(rotCanvas, cropX, cropY, cropW, cropH, pad, pad, newW, newH);
+
+    // 4. Optional Watermark
+    if (opts.watermark) {
       const watermarkText = 'NEVAART · CURATED ARCHIVE · 2026';
       ctx.font = 'bold 16px "Plus Jakarta Sans", sans-serif';
       const textWidth = ctx.measureText(watermarkText).width;
-      const posX = width - textWidth - 30;
-      const posY = height - 24;
+      const posX = Math.max(10, canvasW - textWidth - pad - 20);
+      const posY = Math.max(24, canvasH - pad - 18);
 
       ctx.fillStyle = 'rgba(28, 25, 23, 0.70)';
       ctx.fillRect(posX - 10, posY - 18, textWidth + 20, 26);
 
       ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
       ctx.fillText(watermarkText, posX, posY);
+    }
 
-      state.uploadWatermarkedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-      state.uploadDetectedDimensions = `${Math.round(width * 0.08)} × ${Math.round(height * 0.08)} cm (${width} × ${height} px)`;
+    const jpegQuality = Math.max(0.5, Math.min(0.98, (opts.quality || 88) / 100));
+    state.uploadWatermarkedDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+    state.uploadDetectedDimensions = `${Math.round(canvasW * 0.08)} × ${Math.round(canvasH * 0.08)} cm (${canvasW} × ${canvasH} px · %${opts.quality} JPEG)`;
 
-      const previewImg = document.getElementById('upload-watermarked-img');
-      if (previewImg) previewImg.src = state.uploadWatermarkedDataUrl;
-      setText('upload-detected-dims', `Ölçü: ${state.uploadDetectedDimensions}`);
+    const previewImg = document.getElementById('upload-watermarked-img');
+    if (previewImg) previewImg.src = state.uploadWatermarkedDataUrl;
+    setText('upload-detected-dims', `Ölçü: ${state.uploadDetectedDimensions}`);
 
-      document.getElementById('upload-empty-prompt')?.classList.add('hidden');
-      document.getElementById('upload-preview-box')?.classList.remove('hidden');
+    document.getElementById('upload-empty-prompt')?.classList.add('hidden');
+    document.getElementById('upload-preview-box')?.classList.remove('hidden');
 
-      extractPixelsFromImageUrl(img, [], (analysis) => {
-        state.uploadExtractedPalette = analysis.palette;
-        state.uploadHarmonyDiagnosed = analysis.moodDescription;
-        setText('upload-harmony-text', analysis.moodDescription);
-        const swWrap = document.getElementById('upload-extracted-swatches');
-        if (swWrap) {
-          swWrap.innerHTML = analysis.palette.map((c) => `
-            <div class="text-center">
-              <span style="background-color: ${c.hex};" class="w-5 h-5 rounded-full border border-black/20 inline-block"></span>
-              <span class="block text-[9px] font-mono text-stone-600">${c.hex}</span>
-            </div>
-          `).join('');
-        }
-      });
+    extractPixelsFromImageUrl(canvas, [], (analysis) => {
+      state.uploadExtractedPalette = analysis.palette;
+      state.uploadHarmonyDiagnosed = analysis.moodDescription;
+      setText('upload-harmony-text', analysis.moodDescription);
+      const swWrap = document.getElementById('upload-extracted-swatches');
+      if (swWrap) {
+        swWrap.innerHTML = analysis.palette.map((c) => `
+          <div class="text-center">
+            <span style="background-color: ${c.hex};" class="w-5 h-5 rounded-full border border-black/20 inline-block"></span>
+            <span class="block text-[9px] font-mono text-stone-600">${c.hex}</span>
+          </div>
+        `).join('');
+      }
+    });
+  }
+
+  function updateUploadImageOptions() {
+    state.uploadImageOptions = getUploadImageOptionsFromDom();
+    renderUploadPreviewCanvas();
+  }
+
+  function rotateUploadImage(delta) {
+    if (!state.uploadImageOptions) state.uploadImageOptions = getUploadImageOptionsFromDom();
+    state.uploadImageOptions.rotateDeg = ((state.uploadImageOptions.rotateDeg + delta) % 360 + 360) % 360;
+    renderUploadPreviewCanvas();
+  }
+
+  function resetUploadImageOptions() {
+    const cropEl = document.getElementById('upload-opt-crop');
+    const widthEl = document.getElementById('upload-opt-width');
+    const qualityEl = document.getElementById('upload-opt-quality');
+    const wmEl = document.getElementById('upload-opt-watermark');
+    const frameEl = document.getElementById('upload-opt-frame');
+    if (cropEl) cropEl.value = 'original';
+    if (widthEl) widthEl.value = '1200';
+    if (qualityEl) qualityEl.value = '88';
+    if (wmEl) wmEl.checked = true;
+    if (frameEl) frameEl.checked = false;
+    state.uploadImageOptions = { cropRatio: 'original', maxWidth: 1200, rotateDeg: 0, quality: 88, watermark: true, frame: false };
+    renderUploadPreviewCanvas();
+  }
+
+  function processUploadImageSource(imageSrc) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = imageSrc;
+    img.onload = () => {
+      state.uploadLoadedImg = img;
+      // Ham görseli filigransız olarak sakla ki sunucu PHP GD gerçek kırpma/boyutlandırma/filigran yapsın
+      const rawCanvas = document.createElement('canvas');
+      rawCanvas.width = img.width;
+      rawCanvas.height = img.height;
+      const rawCtx = rawCanvas.getContext('2d');
+      if (rawCtx) {
+        rawCtx.drawImage(img, 0, 0);
+        state.uploadRawDataUrl = rawCanvas.toDataURL('image/jpeg', 0.95);
+      } else {
+        state.uploadRawDataUrl = imageSrc.startsWith('data:image/') ? imageSrc : null;
+      }
+      state.uploadImageOptions = getUploadImageOptionsFromDom();
+      renderUploadPreviewCanvas();
     };
   }
 
@@ -1039,7 +1178,8 @@ window.NevaApp = (function () {
       medium: document.getElementById('upload-medium')?.value || '',
       story: document.getElementById('upload-story')?.value || '',
       technical: document.getElementById('upload-technical')?.value || '',
-      imageUrl: state.uploadWatermarkedDataUrl,
+      imageUrl: state.uploadRawDataUrl || state.uploadWatermarkedDataUrl,
+      imageOptions: state.uploadImageOptions || getUploadImageOptionsFromDom(),
       dimensions: state.uploadDetectedDimensions,
       colorPalette: state.uploadExtractedPalette,
       harmonyMood: state.uploadHarmonyDiagnosed
@@ -1372,7 +1512,13 @@ window.NevaApp = (function () {
   }
 
   function closeModal(id) {
-    if (id === 'artwork-detail-modal') stopAudioGuide();
+    if (id === 'artwork-detail-modal') {
+      stopAudioGuide();
+      try {
+        const base = getPhpBasePath();
+        window.history.pushState({}, '', base.endsWith('/') ? base : `${base}/`);
+      } catch { }
+    }
     document.getElementById(id)?.classList.add('hidden');
   }
 
@@ -1415,6 +1561,9 @@ window.NevaApp = (function () {
     renderLikeStates,
     loadUploadSample,
     handleUploadFileChange,
+    updateUploadImageOptions,
+    rotateUploadImage,
+    resetUploadImageOptions,
     handleUploadSubmit,
     selectAuthRole,
     handleSaveAuth,

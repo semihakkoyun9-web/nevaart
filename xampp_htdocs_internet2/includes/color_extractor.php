@@ -125,10 +125,11 @@ function computeHarmonyPhp(array $palette, int $avgLuminance = 135): array {
 }
 
 /**
- * PHP GD kütüphanesi ile görseli yeniden boyutlandırır, sağ altına NEVAART filigranı basar
- * ve piksellerini tarayarak 5 baskın rengi çıkarır (Kriter L & Kriter M).
+ * PHP GD kütüphanesi ile görseli döndürür, seçilen orana göre merkezden kırpar,
+ * yeniden boyutlandırır, isteğe bağlı paspartu çerçeve ve NEVAART filigranı basar,
+ * piksellerini tarayarak 5 baskın rengi çıkarır (Kriter L & Kriter M).
  */
-function processImageWithPhpGd(string $rawImageBinary, string $uploadDir): ?array {
+function processImageWithPhpGd(string $rawImageBinary, string $uploadDir, array $options = []): ?array {
     if (!extension_loaded('gd') || !function_exists('imagecreatefromstring')) {
         return null;
     }
@@ -138,40 +139,96 @@ function processImageWithPhpGd(string $rawImageBinary, string $uploadDir): ?arra
         return null;
     }
 
+    // 0. Döndürme (Rotate - 0, 90, 180, 270)
+    $rotateDeg = (int)($options['rotateDeg'] ?? 0);
+    $rotateDeg = (($rotateDeg % 360) + 360) % 360;
+    if ($rotateDeg !== 0 && function_exists('imagerotate')) {
+        $rotated = @imagerotate($srcImg, -$rotateDeg, 0);
+        if ($rotated) {
+            imagedestroy($srcImg);
+            $srcImg = $rotated;
+        }
+    }
+
     $origW = imagesx($srcImg);
     $origH = imagesy($srcImg);
-    $maxDim = 1200;
-    $newW = $origW;
-    $newH = $origH;
+
+    // 1. En-Boy Oranına Göre Merkezden Kırpma (Crop)
+    $cropRatio = (string)($options['cropRatio'] ?? 'original');
+    $ratioMap = [
+        '1:1'  => 1.0,
+        '4:3'  => 4.0 / 3.0,
+        '16:9' => 16.0 / 9.0,
+        '3:4'  => 3.0 / 4.0,
+    ];
+
+    $cropX = 0;
+    $cropY = 0;
+    $cropW = $origW;
+    $cropH = $origH;
+
+    if (isset($ratioMap[$cropRatio]) && $origW > 0 && $origH > 0) {
+        $targetRatio = $ratioMap[$cropRatio];
+        $srcRatio = $origW / $origH;
+        if ($srcRatio > $targetRatio) {
+            $cropW = (int)round($origH * $targetRatio);
+            $cropX = (int)floor(($origW - $cropW) / 2);
+        } elseif ($srcRatio < $targetRatio) {
+            $cropH = (int)round($origW / $targetRatio);
+            $cropY = (int)floor(($origH - $cropH) / 2);
+        }
+    }
+
+    // 2. Yeniden Boyutlandırma (Orantılı Resampling - eseri bozmadan)
+    $maxDim = (int)($options['maxWidth'] ?? 1200);
+    $maxDim = max(320, min(2400, $maxDim));
+    $newW = $cropW;
+    $newH = $cropH;
 
     if ($newW > $maxDim) {
-        $newH = (int)round(($origH / $origW) * $maxDim);
+        $newH = max(1, (int)round(($cropH / $cropW) * $maxDim));
         $newW = $maxDim;
     }
 
-    // 1. Yeniden boyutlandırma (Resampling)
-    $canvas = imagecreatetruecolor($newW, $newH);
-    imagecopyresampled($canvas, $srcImg, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+    $useFrame = !empty($options['frame']);
+    $pad = $useFrame ? max(16, (int)round($newW * 0.025)) : 0;
+    $canvasW = $newW + ($pad * 2);
+    $canvasH = $newH + ($pad * 2);
 
-    // 2. PHP GD Filigran (Watermark) Uygulaması: "NEVAART · CURATED ARCHIVE · 2026"
-    $watermarkText = 'NEVAART - CURATED ARCHIVE - 2026';
-    $font = 4; // GD yerleşik font
-    $textWidth = imagefontwidth($font) * strlen($watermarkText);
-    $textHeight = imagefontheight($font);
+    $canvas = imagecreatetruecolor($canvasW, $canvasH);
 
-    $posX = max(10, $newW - $textWidth - 28);
-    $posY = max(10, $newH - $textHeight - 18);
+    // İsteğe bağlı Müze Paspartu Çerçeve (eserin dışına eklenir, eseri kesmez)
+    if ($useFrame) {
+        $matBg = imagecolorallocate($canvas, 250, 248, 245);
+        imagefilledrectangle($canvas, 0, 0, $canvasW, $canvasH, $matBg);
+        $borderCol = imagecolorallocate($canvas, 214, 206, 190);
+        imagerectangle($canvas, $pad - 1, $pad - 1, $pad + $newW, $pad + $newH, $borderCol);
+    }
 
-    $bgBox = imagecolorallocatealpha($canvas, 28, 25, 23, 35);
-    imagefilledrectangle($canvas, $posX - 10, $posY - 6, $posX + $textWidth + 10, $posY + $textHeight + 6, $bgBox);
+    imagecopyresampled($canvas, $srcImg, $pad, $pad, $cropX, $cropY, $newW, $newH, $cropW, $cropH);
 
-    $white = imagecolorallocate($canvas, 250, 248, 245);
-    imagestring($canvas, $font, $posX, $posY, $watermarkText, $white);
+    // 3. PHP GD Filigran (Watermark) Uygulaması (isteğe bağlı açılıp kapatılabilir)
+    $useWatermark = !array_key_exists('watermark', $options) || !empty($options['watermark']);
+    if ($useWatermark) {
+        $watermarkText = 'NEVAART - CURATED ARCHIVE - 2026';
+        $font = 4; // GD yerleşik font
+        $textWidth = imagefontwidth($font) * strlen($watermarkText);
+        $textHeight = imagefontheight($font);
 
-    // 3. 64x64 Küçültülmüş Örneklem Üzerinden Gerçek Piksel Renk Analizi (imagecolorat)
+        $posX = max(10, $canvasW - $textWidth - $pad - 20);
+        $posY = max(10, $canvasH - $textHeight - $pad - 14);
+
+        $bgBox = imagecolorallocatealpha($canvas, 28, 25, 23, 35);
+        imagefilledrectangle($canvas, $posX - 10, $posY - 6, $posX + $textWidth + 10, $posY + $textHeight + 6, $bgBox);
+
+        $white = imagecolorallocate($canvas, 250, 248, 245);
+        imagestring($canvas, $font, $posX, $posY, $watermarkText, $white);
+    }
+
+    // 4. 64x64 Küçültülmüş Örneklem Üzerinden Gerçek Piksel Renk Analizi (imagecolorat)
     $sampleSize = 64;
     $sampleImg = imagecreatetruecolor($sampleSize, $sampleSize);
-    imagecopyresampled($sampleImg, $srcImg, 0, 0, 0, 0, $sampleSize, $sampleSize, $origW, $origH);
+    imagecopyresampled($sampleImg, $srcImg, 0, 0, $cropX, $cropY, $sampleSize, $sampleSize, $cropW, $cropH);
 
     $bins = [];
     $totalLuminance = 0.0;
@@ -255,13 +312,16 @@ function processImageWithPhpGd(string $rawImageBinary, string $uploadDir): ?arra
     }
     unset($sw);
 
-    // 4. Filigranlı görseli diske kaydet
+    // 5. İşlenmiş görseli seçilen JPEG kalitesiyle diske kaydet
+    $quality = (int)($options['quality'] ?? 88);
+    $quality = max(50, min(98, $quality));
+
     if (!is_dir($uploadDir)) {
         mkdir($uploadDir, 0775, true);
     }
     $filename = 'nevaart_gd_' . time() . '_' . random_int(100, 999) . '.jpg';
     $filePath = rtrim($uploadDir, '/\\') . DIRECTORY_SEPARATOR . $filename;
-    imagejpeg($canvas, $filePath, 88);
+    imagejpeg($canvas, $filePath, $quality);
 
     imagedestroy($srcImg);
     imagedestroy($canvas);
@@ -272,7 +332,7 @@ function processImageWithPhpGd(string $rawImageBinary, string $uploadDir): ?arra
 
     return [
         'imageUrl' => 'assets/uploads/' . $filename,
-        'dimensions' => round($newW * 0.08) . ' × ' . round($newH * 0.08) . " cm ({$newW} × {$newH} px)",
+        'dimensions' => round($canvasW * 0.08) . ' × ' . round($canvasH * 0.08) . " cm ({$canvasW} × {$canvasH} px · %{$quality} JPEG)",
         'palette' => $harmony['palette'],
         'harmonyType' => $harmony['harmonyType'],
         'moodDescription' => $harmony['moodDescription'],

@@ -39,50 +39,115 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const [detectedDimensions, setDetectedDimensions] = useState('60 × 90 cm');
   const [harmonyDiagnosed, setHarmonyDiagnosed] = useState('Görsel piksellerinden çıkarılan tonal harmoni.');
 
-  // Process image with HTML5 Canvas (simulating PHP GD watermark and true pixel color quantization)
-  const processImageCanvas = (imageSrc: string) => {
+  const [cropRatio, setCropRatio] = useState<'original' | '1:1' | '4:3' | '16:9' | '3:4'>('original');
+  const [maxWidth, setMaxWidth] = useState<number>(1200);
+  const [rotateDeg, setRotateDeg] = useState<number>(0);
+  const [jpegQuality, setJpegQuality] = useState<number>(88);
+  const [useWatermark, setUseWatermark] = useState<boolean>(true);
+  const [useFrame, setUseFrame] = useState<boolean>(false);
+
+  // Process image with HTML5 Canvas (crop, proportional resize, rotate, optional passe-partout frame, watermark & color quantization)
+  const processImageCanvas = (
+    imageSrc: string,
+    opts = { cropRatio, maxWidth, rotateDeg, jpegQuality, useWatermark, useFrame }
+  ) => {
     setIsProcessing(true);
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = imageSrc;
     img.onload = () => {
+      // 1. Rotate into temporary canvas
+      const rad = ((opts.rotateDeg % 360) + 360) % 360;
+      const rotCanvas = document.createElement('canvas');
+      const rotCtx = rotCanvas.getContext('2d');
+      if (!rotCtx) return;
+
+      if (rad === 90 || rad === 270) {
+        rotCanvas.width = img.height;
+        rotCanvas.height = img.width;
+      } else {
+        rotCanvas.width = img.width;
+        rotCanvas.height = img.height;
+      }
+      rotCtx.save();
+      rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+      rotCtx.rotate((rad * Math.PI) / 180);
+      rotCtx.drawImage(img, -img.width / 2, -img.height / 2);
+      rotCtx.restore();
+
+      // 2. Center-crop by selected aspect ratio
+      const origW = rotCanvas.width;
+      const origH = rotCanvas.height;
+      const ratioMap: Record<string, number> = { '1:1': 1, '4:3': 4 / 3, '16:9': 16 / 9, '3:4': 3 / 4 };
+      let cropX = 0;
+      let cropY = 0;
+      let cropW = origW;
+      let cropH = origH;
+
+      if (ratioMap[opts.cropRatio]) {
+        const targetRatio = ratioMap[opts.cropRatio];
+        const srcRatio = origW / origH;
+        if (srcRatio > targetRatio) {
+          cropW = Math.round(origH * targetRatio);
+          cropX = Math.floor((origW - cropW) / 2);
+        } else if (srcRatio < targetRatio) {
+          cropH = Math.round(origW / targetRatio);
+          cropY = Math.floor((origH - cropH) / 2);
+        }
+      }
+
+      // 3. Proportional resize (eseri bozmadan)
+      const maxDim = Math.max(320, Math.min(2400, opts.maxWidth || 1200));
+      let newW = cropW;
+      let newH = cropH;
+      if (newW > maxDim) {
+        newH = Math.max(1, Math.round((cropH / cropW) * maxDim));
+        newW = maxDim;
+      }
+
+      const pad = opts.useFrame ? Math.max(16, Math.round(newW * 0.025)) : 0;
+      const canvasW = newW + pad * 2;
+      const canvasH = newH + pad * 2;
+
       const canvas = canvasRef.current || document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      const maxDim = 1200;
-      let width = img.width;
-      let height = img.height;
-      if (width > maxDim) {
-        height = Math.round((height / width) * maxDim);
-        width = maxDim;
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+
+      if (opts.useFrame) {
+        ctx.fillStyle = '#FAF8F5';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+        ctx.strokeStyle = '#D6CEBE';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad - 0.5, pad - 0.5, newW + 1, newH + 1);
       }
-      canvas.width = width;
-      canvas.height = height;
 
-      // Draw base image
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx.drawImage(rotCanvas, cropX, cropY, cropW, cropH, pad, pad, newW, newH);
 
-      // Apply PHP GD-style Watermark Ribbon
-      const watermarkText = 'NEVAART · CURATED ARCHIVE · 2026';
-      ctx.font = 'bold 16px "Plus Jakarta Sans", sans-serif';
-      const textMetrics = ctx.measureText(watermarkText);
-      const textWidth = textMetrics.width;
-      const posX = width - textWidth - 30;
-      const posY = height - 24;
+      // 4. Optional Watermark
+      if (opts.useWatermark) {
+        const watermarkText = 'NEVAART · CURATED ARCHIVE · 2026';
+        ctx.font = 'bold 16px "Plus Jakarta Sans", sans-serif';
+        const textMetrics = ctx.measureText(watermarkText);
+        const textWidth = textMetrics.width;
+        const posX = Math.max(10, canvasW - textWidth - pad - 20);
+        const posY = Math.max(24, canvasH - pad - 18);
 
-      ctx.fillStyle = 'rgba(28, 25, 23, 0.70)';
-      ctx.fillRect(posX - 10, posY - 18, textWidth + 20, 26);
+        ctx.fillStyle = 'rgba(28, 25, 23, 0.70)';
+        ctx.fillRect(posX - 10, posY - 18, textWidth + 20, 26);
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-      ctx.fillText(watermarkText, posX, posY);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.fillText(watermarkText, posX, posY);
+      }
 
-      const watermarkedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const watermarkedDataUrl = canvas.toDataURL('image/jpeg', Math.max(0.5, Math.min(0.98, opts.jpegQuality / 100)));
       setWatermarkedImage(watermarkedDataUrl);
-      setDetectedDimensions(`${Math.round(width * 0.08)} × ${Math.round(height * 0.08)} cm (${width} × ${height} px)`);
+      setDetectedDimensions(`${Math.round(canvasW * 0.08)} × ${Math.round(canvasH * 0.08)} cm (${canvasW} × ${canvasH} px · %${opts.jpegQuality} JPEG)`);
 
-      // Run genuine pixel color extractor
-      extractColorsFromImage(img).then((res) => {
+      // Run genuine pixel color extractor on processed image
+      extractColorsFromImage(watermarkedDataUrl).then((res) => {
         setExtractedPalette(res.palette);
         setHarmonyDiagnosed(res.moodDescription);
         setIsProcessing(false);
@@ -323,6 +388,177 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <p className="text-xs text-stone-600 font-mono">
                     Ölçü: {detectedDimensions}
                   </p>
+
+                  {/* Etkileşimli Görsel İşleme & Boyutlandırma Stüdyosu */}
+                  <div className="mt-3 p-3 bg-stone-50 border border-[#E8E2D9] rounded-lg text-left max-w-lg mx-auto space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-stone-200 pb-1.5">
+                      <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-stone-800 flex items-center gap-1.5">
+                        <Sliders className="w-3.5 h-3.5 text-[#78350F]" />
+                        Görsel İşleme &amp; Boyutlandırma
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const defaults = {
+                            cropRatio: 'original' as const,
+                            maxWidth: 1200,
+                            rotateDeg: 0,
+                            jpegQuality: 88,
+                            useWatermark: true,
+                            useFrame: false,
+                          };
+                          setCropRatio(defaults.cropRatio);
+                          setMaxWidth(defaults.maxWidth);
+                          setRotateDeg(defaults.rotateDeg);
+                          setJpegQuality(defaults.jpegQuality);
+                          setUseWatermark(defaults.useWatermark);
+                          setUseFrame(defaults.useFrame);
+                          if (previewImage) processImageCanvas(previewImage, defaults);
+                        }}
+                        className="text-[10px] font-mono text-stone-500 hover:text-stone-900 underline cursor-pointer"
+                      >
+                        Sıfırla
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+                          Kırpma Oranı (Crop)
+                        </label>
+                        <select
+                          value={cropRatio}
+                          onChange={(e) => {
+                            const val = e.target.value as 'original' | '1:1' | '4:3' | '16:9' | '3:4';
+                            setCropRatio(val);
+                            if (previewImage) {
+                              processImageCanvas(previewImage, { cropRatio: val, maxWidth, rotateDeg, jpegQuality, useWatermark, useFrame });
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E8E2D9] rounded outline-none focus:border-stone-900"
+                        >
+                          <option value="original">Orijinal Oran (Kesmesiz)</option>
+                          <option value="1:1">1:1 (Kare)</option>
+                          <option value="4:3">4:3 (Klasik Tablo)</option>
+                          <option value="16:9">16:9 (Geniş Sergi)</option>
+                          <option value="3:4">3:4 (Dikey Portre)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+                          Maks. Genişlik (Orantılı)
+                        </label>
+                        <select
+                          value={maxWidth}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setMaxWidth(val);
+                            if (previewImage) {
+                              processImageCanvas(previewImage, { cropRatio, maxWidth: val, rotateDeg, jpegQuality, useWatermark, useFrame });
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E8E2D9] rounded outline-none focus:border-stone-900"
+                        >
+                          <option value={600}>600 px (Hafif Web)</option>
+                          <option value={800}>800 px (Standart Galeri)</option>
+                          <option value={1200}>1200 px (Yüksek Çözünürlük)</option>
+                          <option value={1600}>1600 px (4K Arşiv)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center pt-0.5">
+                      <div>
+                        <label className="block text-[10px] font-mono uppercase text-stone-500 mb-1">
+                          Yön / Döndürme
+                        </label>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextDeg = ((rotateDeg - 90) % 360 + 360) % 360;
+                              setRotateDeg(nextDeg);
+                              if (previewImage) {
+                                processImageCanvas(previewImage, { cropRatio, maxWidth, rotateDeg: nextDeg, jpegQuality, useWatermark, useFrame });
+                              }
+                            }}
+                            className="flex-1 px-2 py-1 text-[11px] bg-white border border-[#E8E2D9] hover:border-stone-900 rounded cursor-pointer"
+                          >
+                            ↺ 90° Sola
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextDeg = (rotateDeg + 90) % 360;
+                              setRotateDeg(nextDeg);
+                              if (previewImage) {
+                                processImageCanvas(previewImage, { cropRatio, maxWidth, rotateDeg: nextDeg, jpegQuality, useWatermark, useFrame });
+                              }
+                            }}
+                            className="flex-1 px-2 py-1 text-[11px] bg-white border border-[#E8E2D9] hover:border-stone-900 rounded cursor-pointer"
+                          >
+                            ↻ 90° Sağa
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[10px] font-mono uppercase text-stone-500 mb-1">
+                          <span>JPEG Kalitesi</span>
+                          <span className="text-stone-800 font-semibold">%{jpegQuality}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={60}
+                          max={95}
+                          step={1}
+                          value={jpegQuality}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setJpegQuality(val);
+                            if (previewImage) {
+                              processImageCanvas(previewImage, { cropRatio, maxWidth, rotateDeg, jpegQuality: val, useWatermark, useFrame });
+                            }
+                          }}
+                          className="w-full accent-stone-900 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-4 pt-1 border-t border-stone-200 text-[11px] text-stone-700">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={useWatermark}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setUseWatermark(checked);
+                            if (previewImage) {
+                              processImageCanvas(previewImage, { cropRatio, maxWidth, rotateDeg, jpegQuality, useWatermark: checked, useFrame });
+                            }
+                          }}
+                          className="accent-stone-900"
+                        />
+                        <span>Telif Filigranı (Sağ Alt)</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={useFrame}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setUseFrame(checked);
+                            if (previewImage) {
+                              processImageCanvas(previewImage, { cropRatio, maxWidth, rotateDeg, jpegQuality, useWatermark, useFrame: checked });
+                            }
+                          }}
+                          className="accent-stone-900"
+                        />
+                        <span>Müze Paspartu Çerçeve (Dış Kenarlık)</span>
+                      </label>
+                    </div>
+                  </div>
                   
                   {/* Extracted Palette on the fly */}
                   {extractedPalette.length > 0 && (

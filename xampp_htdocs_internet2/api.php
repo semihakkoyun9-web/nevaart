@@ -242,11 +242,15 @@ switch ($action) {
         $harmonyMood = (string)($jsonBody['harmonyMood'] ?? 'Görsel piksellerinden çıkarılan tonal harmoni.');
 
         // Eğer dosya yüklendiyse veya base64 veri geldiyse PHP GD ile işle
+        $imageOptions = $jsonBody['imageOptions'] ?? $_POST['imageOptions'] ?? [];
+        if (!is_array($imageOptions)) {
+            $imageOptions = [];
+        }
         $uploadDir = __DIR__ . '/assets/uploads';
         if (!empty($_FILES['image_file']['tmp_name']) && is_uploaded_file($_FILES['image_file']['tmp_name'])) {
             $rawBin = file_get_contents($_FILES['image_file']['tmp_name']);
             if ($rawBin !== false) {
-                $gdRes = processImageWithPhpGd($rawBin, $uploadDir);
+                $gdRes = processImageWithPhpGd($rawBin, $uploadDir, $imageOptions);
                 if ($gdRes) {
                     $imageUrl = $gdRes['imageUrl'];
                     $dimensions = $gdRes['dimensions'];
@@ -258,7 +262,7 @@ switch ($action) {
             $parts = explode(',', $imageUrl, 2);
             $rawBin = isset($parts[1]) ? base64_decode($parts[1]) : false;
             if ($rawBin !== false) {
-                $gdRes = processImageWithPhpGd($rawBin, $uploadDir);
+                $gdRes = processImageWithPhpGd($rawBin, $uploadDir, $imageOptions);
                 if ($gdRes) {
                     $imageUrl = $gdRes['imageUrl'];
                     $dimensions = $gdRes['dimensions'];

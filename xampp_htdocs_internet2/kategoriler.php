@@ -132,7 +132,7 @@ usort($ranked, fn($a, $b) => $b['density'] <=> $a['density'] ?: $a['art']['id'] 
     <!-- Ranked Artworks Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
       <?php foreach ($ranked as $idx => $entry): $art = $entry['art']; ?>
-        <a href="index.php?eser=<?= e($art['slug']) ?>" class="group bg-white border border-stone-200 hover:border-black rounded-2xl overflow-hidden flex flex-col transition-all hover:shadow-xl">
+        <a href="eser/<?= e($art['slug']) ?>" class="group bg-white border border-stone-200 hover:border-black rounded-2xl overflow-hidden flex flex-col transition-all hover:shadow-xl">
           <div class="aspect-4/3 w-full bg-[#F4EFEB] relative overflow-hidden">
             <img src="<?= e($art['imageUrl']) ?>" alt="<?= e($art['title']) ?>" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <?php if ($selColor !== 'all'): ?>
