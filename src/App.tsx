@@ -36,6 +36,7 @@ import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { WhatsAppModal } from './components/WhatsAppModal';
 import { PdfToTextModal } from './components/PdfToTextModal';
 import { RimAIBot } from './components/RimAIBot';
+import { useIsMobileApp } from './utils/mobileMode';
 import {
   FOUNDER_CURATOR_EMAIL,
   loginWithFirebaseGoogle,
@@ -86,6 +87,7 @@ function loadInitialArtworksWithExclusive(): Artwork[] {
 }
 
 export default function App() {
+  const isMobileApp = useIsMobileApp();
   const [currentLang, setCurrentLang] = useState<'tr' | 'en'>('tr');
   const [activePage, setActivePage] = useState<ActivePage>('home');
   const [artworks, setArtworks] = useState<Artwork[]>(loadInitialArtworksWithExclusive);
@@ -796,7 +798,10 @@ export default function App() {
         avatarUrl={userAvatarUrl}
       />
 
-      <main className={`flex-1 ${activePage === 'home' ? '' : 'pt-20 sm:pt-24'}`}>
+      <main
+        style={activePage !== 'home' ? { paddingTop: 'calc(var(--safe-top, 0px) + 76px)' } : undefined}
+        className={`flex-1 ${activePage === 'home' ? '' : 'sm:pt-24'}`}
+      >
         {activePage === 'quotes' ? (
           <ArtQuotesPage
             currentLang={currentLang}
@@ -996,7 +1001,7 @@ export default function App() {
           }}
           onSelectArtwork={handleSelectArtwork}
           onAddReview={handleAddReview}
-          onAskRimAI={() => setRimAiOpenSignal((s) => s + 1)}
+          onAskRimAI={isMobileApp ? undefined : () => setRimAiOpenSignal((s) => s + 1)}
         />
       )}
 
@@ -1030,7 +1035,7 @@ export default function App() {
         />
       )}
 
-      {isWhatsAppOpen && (
+      {!isMobileApp && isWhatsAppOpen && (
         <WhatsAppModal
           currentUser={currentUser}
           currentLang={currentLang}
@@ -1038,29 +1043,31 @@ export default function App() {
         />
       )}
 
-      {isPdfToolOpen && (
+      {!isMobileApp && isPdfToolOpen && (
         <PdfToTextModal
           currentLang={currentLang}
           onClose={() => setIsPdfToolOpen(false)}
         />
       )}
 
-      <RimAIBot
-        currentLang={currentLang}
-        artworks={artworks}
-        activePage={activePage}
-        selectedArtwork={selectedArtwork}
-        previousArtwork={previousArtwork}
-        likedIds={likedIds}
-        isMapOpen={isMapOpen}
-        isSearchOpen={isSearchOpen}
-        isUploadOpen={isUploadOpen}
-        openSignal={rimAiOpenSignal}
-        onSelectArtwork={handleSelectArtwork}
-        onNavigate={navigateTo}
-        onOpenMap={() => setIsMapOpen(true)}
-        onOpenUpload={handleRequestUpload}
-      />
+      {!isMobileApp && (
+        <RimAIBot
+          currentLang={currentLang}
+          artworks={artworks}
+          activePage={activePage}
+          selectedArtwork={selectedArtwork}
+          previousArtwork={previousArtwork}
+          likedIds={likedIds}
+          isMapOpen={isMapOpen}
+          isSearchOpen={isSearchOpen}
+          isUploadOpen={isUploadOpen}
+          openSignal={rimAiOpenSignal}
+          onSelectArtwork={handleSelectArtwork}
+          onNavigate={navigateTo}
+          onOpenMap={() => setIsMapOpen(true)}
+          onOpenUpload={handleRequestUpload}
+        />
+      )}
 
       {isMapOpen && (
         <ExhibitionMapModal

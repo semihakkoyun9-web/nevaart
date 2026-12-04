@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { translations } from '../data/i18n';
 import { initialArtworks, initialCategories } from '../data/mockArtworks';
 import { NevaArtLogo } from './NevaArtLogo';
+import { useIsMobileApp } from '../utils/mobileMode';
 import { Mail, CheckCircle2, Landmark, Download, MessageCircle, FileText, ExternalLink, Layers } from 'lucide-react';
 
 interface FooterProps {
@@ -23,6 +24,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenWhatsApp,
   onOpenPdfTool,
 }) => {
+  const isMobileApp = useIsMobileApp();
   const t = translations[currentLang];
   const [emailInput, setEmailInput] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -112,7 +114,8 @@ export const Footer: React.FC<FooterProps> = ({
   return (
     <footer id="footer-contact" className="bg-[#111113] text-stone-300 pt-16 pb-24 lg:pb-12 px-4 sm:px-6 lg:px-8 border-t border-stone-800">
       <div className="max-w-7xl mx-auto">
-        {/* Newsletter Subscription Strip */}
+        {/* Newsletter Subscription Strip (Yalnızca masaüstü web) */}
+        {!isMobileApp && (
         <div className="pb-14 border-b border-stone-800 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="max-w-xl">
             <span className="text-[10px] uppercase tracking-[0.25em] text-amber-400 font-mono font-semibold block mb-1">
@@ -155,6 +158,7 @@ export const Footer: React.FC<FooterProps> = ({
             </button>
           </form>
         </div>
+        )}
 
         {/* 4 Footer Columns */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 py-14 border-b border-stone-800 text-xs">
@@ -222,118 +226,126 @@ export const Footer: React.FC<FooterProps> = ({
                   {currentLang === 'tr' ? 'Sergi Salonları & Harita' : 'Exhibitions & Map'}
                 </button>
               </li>
-              <li>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleExportJson}
-                    className="hover:text-amber-400 transition-colors font-mono text-[11px] underline cursor-pointer"
-                  >
-                    API (JSON)
-                  </button>
-                  <span className="text-stone-600">/</span>
-                  <button
-                    type="button"
-                    onClick={handleExportXml}
-                    className="hover:text-amber-400 transition-colors font-mono text-[11px] underline cursor-pointer"
-                  >
-                    API (XML)
-                  </button>
-                </div>
-              </li>
-              <li>
-                <a href="http://localhost/nevaart/pdf_kunye.php?report=catalog" target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors font-mono text-[11px] underline flex items-center gap-1.5 pt-1">
-                  <Download className="w-3 h-3 text-amber-500" />
-                  <span>{currentLang === 'tr' ? 'Koleksiyon Envanter Raporu (PDF)' : 'Collection Catalog (PDF)'}</span>
-                </a>
-              </li>
+              {!isMobileApp && (
+                <>
+                  <li>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleExportJson}
+                        className="hover:text-amber-400 transition-colors font-mono text-[11px] underline cursor-pointer"
+                      >
+                        API (JSON)
+                      </button>
+                      <span className="text-stone-600">/</span>
+                      <button
+                        type="button"
+                        onClick={handleExportXml}
+                        className="hover:text-amber-400 transition-colors font-mono text-[11px] underline cursor-pointer"
+                      >
+                        API (XML)
+                      </button>
+                    </div>
+                  </li>
+                  <li>
+                    <a href="http://localhost/nevaart/pdf_kunye.php?report=catalog" target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors font-mono text-[11px] underline flex items-center gap-1.5 pt-1">
+                      <Download className="w-3 h-3 text-amber-500" />
+                      <span>{currentLang === 'tr' ? 'Koleksiyon Envanter Raporu (PDF)' : 'Collection Catalog (PDF)'}</span>
+                    </a>
+                  </li>
+                </>
+              )}
             </ul>
           </div>
 
-          {/* Column 4: Contact & Inquiries */}
-          <div>
-            <h4 className="text-xs uppercase font-mono tracking-widest text-white font-semibold mb-4">
-              {currentLang === 'tr' ? 'İLETİŞİM & EDİNİM' : 'CONTACT & INQUIRIES'}
-            </h4>
-            <div className="space-y-2.5 text-stone-400">
-              <p>Valikonağı Caddesi No: 48, Nişantaşı, İstanbul</p>
-              <p className="font-mono text-stone-300">
-                <a href="mailto:semihakkoyun9@gmail.com" className="hover:text-white transition-colors">
-                  semihakkoyun9@gmail.com
-                </a>
-              </p>
-              <p className="font-mono text-stone-300">+90 (212) 284 90 26</p>
-              {onOpenWhatsApp && (
-                <button
-                  type="button"
-                  onClick={onOpenWhatsApp}
-                  className="mt-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold rounded-full inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>{currentLang === 'tr' ? 'WhatsApp Mesaj Paneli' : 'WhatsApp Message Panel'}</span>
-                </button>
-              )}
-              <p className="text-[11px] text-stone-500 leading-relaxed pt-1">
-                {currentLang === 'tr'
-                  ? 'Beğendiğiniz eserlerin orijinali veya sergileme hakları için eser detayındaki iletişim butonunu kullanabilirsiniz.'
-                  : 'To inquire about original artworks or exhibition rights, use the contact button on the artwork detail modal.'}
-              </p>
+          {/* Column 4: Contact & Inquiries (Masaüstü web için tam iletişim; mobilde sadece NevaArt'a özel eserlerden eser sahibine iletişim) */}
+          {!isMobileApp && (
+            <div>
+              <h4 className="text-xs uppercase font-mono tracking-widest text-white font-semibold mb-4">
+                {currentLang === 'tr' ? 'İLETİŞİM & EDİNİM' : 'CONTACT & INQUIRIES'}
+              </h4>
+              <div className="space-y-2.5 text-stone-400">
+                <p>Valikonağı Caddesi No: 48, Nişantaşı, İstanbul</p>
+                <p className="font-mono text-stone-300">
+                  <a href="mailto:semihakkoyun9@gmail.com" className="hover:text-white transition-colors">
+                    semihakkoyun9@gmail.com
+                  </a>
+                </p>
+                <p className="font-mono text-stone-300">+90 (212) 284 90 26</p>
+                {onOpenWhatsApp && (
+                  <button
+                    type="button"
+                    onClick={onOpenWhatsApp}
+                    className="mt-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold rounded-full inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>{currentLang === 'tr' ? 'WhatsApp Mesaj Paneli' : 'WhatsApp Message Panel'}</span>
+                  </button>
+                )}
+                <p className="text-[11px] text-stone-500 leading-relaxed pt-1">
+                  {currentLang === 'tr'
+                    ? 'Beğendiğiniz eserlerin orijinali veya sergileme hakları için eser detayındaki iletişim butonunu kullanabilirsiniz.'
+                    : 'To inquire about original artworks or exhibition rights, use the contact button on the artwork detail modal.'}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
         </div>
 
-        {/* Araçlar (PDF -> Metin) & Hazır Şablon / Altyapı Kaynağı Şeridi */}
-        <div className="py-7 border-b border-stone-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* PDF'den Metne Dönüştürücü Butonu */}
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={onOpenPdfTool}
-              className="px-5 py-2.5 bg-[#E3C289] hover:bg-[#f0d6a7] text-[#111113] text-xs font-bold rounded-full inline-flex items-center gap-2 shadow-md cursor-pointer transition-colors"
-            >
-              <FileText className="w-4 h-4" />
-              <span>{currentLang === 'tr' ? "PDF'den Metne Çevir (PDF → TXT)" : 'PDF to Text Converter (PDF → TXT)'}</span>
-            </button>
-            <span className="text-[11px] text-stone-400">
-              {currentLang === 'tr'
-                ? 'Yüklediğiniz PDF belgelerini tarayıcınızda anında metne dönüştürün.'
-                : 'Convert any uploaded PDF into clean text directly in your browser.'}
-            </span>
-          </div>
-
-          {/* Kullanılan Hazır Şablon ve Resmi Sitesi */}
-          <div className="flex flex-wrap items-center gap-2.5 bg-stone-900/90 border border-stone-800 rounded-2xl px-4 py-2.5 text-[11px]">
-            <div className="flex items-center gap-2 text-stone-300">
-              <Layers className="w-3.5 h-3.5 text-[#E3C289] shrink-0" />
-              <span>
-                {currentLang === 'tr' ? 'Şablon & Altyapı:' : 'Template & Stack:'}{' '}
-                <strong className="text-white">Tailwind CSS v4 &amp; Vite React Editorial</strong>
+        {/* Araçlar (PDF -> Metin) & Hazır Şablon / Altyapı Kaynağı Şeridi (Yalnızca masaüstü web) */}
+        {!isMobileApp && (
+          <div className="py-7 border-b border-stone-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            {/* PDF'den Metne Dönüştürücü Butonu */}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenPdfTool}
+                className="px-5 py-2.5 bg-[#E3C289] hover:bg-[#f0d6a7] text-[#111113] text-xs font-bold rounded-full inline-flex items-center gap-2 shadow-md cursor-pointer transition-colors"
+              >
+                <FileText className="w-4 h-4" />
+                <span>{currentLang === 'tr' ? "PDF'den Metne Çevir (PDF → TXT)" : 'PDF to Text Converter (PDF → TXT)'}</span>
+              </button>
+              <span className="text-[11px] text-stone-400">
+                {currentLang === 'tr'
+                  ? 'Yüklediğiniz PDF belgelerini tarayıcınızda anında metne dönüştürün.'
+                  : 'Convert any uploaded PDF into clean text directly in your browser.'}
               </span>
             </div>
-            <a
-              href="https://tailwindcss.com"
-              target="_blank"
-              rel="noreferrer"
-              className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-[#E3C289] border border-stone-700 rounded-full inline-flex items-center gap-1 font-medium transition-colors"
-            >
-              <span>{currentLang === 'tr' ? 'Tailwind CSS Sitesi' : 'Tailwind CSS Site'}</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-            <a
-              href="https://vite.dev"
-              target="_blank"
-              rel="noreferrer"
-              className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 rounded-full inline-flex items-center gap-1 font-medium transition-colors"
-            >
-              <span>{currentLang === 'tr' ? 'Vite Resmi Sitesi' : 'Vite Official Site'}</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+
+            {/* Kullanılan Hazır Şablon ve Resmi Sitesi */}
+            <div className="flex flex-wrap items-center gap-2.5 bg-stone-900/90 border border-stone-800 rounded-2xl px-4 py-2.5 text-[11px]">
+              <div className="flex items-center gap-2 text-stone-300">
+                <Layers className="w-3.5 h-3.5 text-[#E3C289] shrink-0" />
+                <span>
+                  {currentLang === 'tr' ? 'Şablon & Altyapı:' : 'Template & Stack:'}{' '}
+                  <strong className="text-white">Tailwind CSS v4 &amp; Vite React Editorial</strong>
+                </span>
+              </div>
+              <a
+                href="https://tailwindcss.com"
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-[#E3C289] border border-stone-700 rounded-full inline-flex items-center gap-1 font-medium transition-colors"
+              >
+                <span>{currentLang === 'tr' ? 'Tailwind CSS Sitesi' : 'Tailwind CSS Site'}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href="https://vite.dev"
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 rounded-full inline-flex items-center gap-1 font-medium transition-colors"
+              >
+                <span>{currentLang === 'tr' ? 'Vite Resmi Sitesi' : 'Vite Official Site'}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Bottom Bar: Clean Gallery Copyright & Cultural Statement */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
+        <div className={`pt-8 ${isMobileApp ? 'pb-20' : ''} flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500`}>
           <div>
             © 2026 NevaArt — {currentLang === 'tr' ? 'Açık Sanat Ansiklopedisi ve Küratörlük Galerisi. Tüm hakları saklıdır.' : 'Open Art Encyclopedia & Curation Gallery. All rights reserved.'}
           </div>

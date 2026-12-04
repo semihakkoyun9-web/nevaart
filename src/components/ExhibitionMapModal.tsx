@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { translations } from '../data/i18n';
 import { EXHIBITION_VENUES, ExhibitionVenue } from '../data/exhibitionVenues';
 import { Artwork } from '../types';
@@ -33,6 +33,7 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
   onLoadMoreFromMuseum,
 }) => {
   const t = translations[currentLang];
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [selectedVenue, setSelectedVenue] = useState<ExhibitionVenue>(EXHIBITION_VENUES[0]);
   const [regionFilter, setRegionFilter] = useState<RegionFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,15 +100,22 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] overflow-y-auto bg-black/70 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-200"
+      style={{
+        paddingTop: 'calc(var(--safe-top, 0px) + 6px)',
+        paddingBottom: 'calc(var(--safe-bottom, 0px) + 6px)',
+      }}
+      className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-md flex items-center justify-center px-2 sm:p-6 animate-in fade-in duration-200"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Sculptural Obsidian & Brushed Gold Outer Pavilion Frame (Organic Curved Silhouette — Not a Plain Box) */}
-      <div className="relative w-full max-w-6xl max-h-[92vh] rounded-[34px] sm:rounded-[48px] p-[6px] sm:p-2.5 bg-gradient-to-br from-[#2A2218] via-[#151311] to-[#261F17] border border-[#C59B5F]/65 shadow-[0_32px_90px_rgba(0,0,0,0.68)] overflow-hidden flex flex-col">
-        {/* Inner Antique Parchment Studio Shell */}
-        <div className="relative bg-[#F8F3EA] rounded-[28px] sm:rounded-[40px] overflow-y-auto flex-1 border border-[#E5D7BE]/80">
+      {/* Sculptural Obsidian & Brushed Gold Outer Pavilion Frame */}
+      <div className="relative w-full max-w-6xl h-full max-h-[92vh] rounded-[26px] sm:rounded-[48px] p-[4px] sm:p-2.5 bg-gradient-to-br from-[#2A2218] via-[#151311] to-[#261F17] border border-[#C59B5F]/65 shadow-[0_32px_90px_rgba(0,0,0,0.68)] overflow-hidden flex flex-col">
+        {/* Inner Antique Parchment Studio Shell — Single smooth touch scroll on mobile */}
+        <div
+          ref={scrollContainerRef}
+          className="relative bg-[#F8F3EA] rounded-[22px] sm:rounded-[40px] overflow-y-auto overscroll-contain touch-pan-y flex-1 border border-[#E5D7BE]/80"
+        >
           {/* Artistic Cartographic Obsidian Header Band with Decorative Compass Rose & Meridian Arcs */}
           <div className="sticky top-0 z-30 bg-gradient-to-r from-[#161412] via-[#201B15] to-[#161412] text-[#FAF6EE] px-5 sm:px-8 py-4 sm:py-5 border-b border-[#C59B5F]/40 overflow-hidden">
             {/* Subtle Decorative Cartography Watermark SVG */}
@@ -159,18 +167,18 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
           </div>
 
           {/* Main Asymmetric Artistic Pavilion Body */}
-          <div className="p-4 sm:p-7 lg:p-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-              {/* Left Rail: Sculpted Museum Passport Cards (5 cols) */}
-              <div className="lg:col-span-5 flex flex-col gap-3.5">
-                {/* Antique Ink Region Pills */}
-                <div className="flex flex-wrap gap-1.5">
+          <div className="p-3 sm:p-7 lg:p-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start">
+              {/* Left Rail on Desktop / Below Map on Mobile: Museum Passport Cards (5 cols) */}
+              <div className="order-2 lg:order-1 lg:col-span-5 flex flex-col gap-3">
+                {/* Antique Ink Region Pills — Single-row horizontal swipe on mobile */}
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar lg:flex-wrap pb-0.5">
                   {regionTabs.map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => setRegionFilter(tab.id)}
-                      className={`px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider rounded-full border transition-all cursor-pointer ${
+                      className={`shrink-0 px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider rounded-full border transition-all cursor-pointer ${
                         regionFilter === tab.id
                           ? 'bg-[#161412] text-[#E3C289] border-[#C59B5F] shadow-sm font-semibold'
                           : 'bg-white/80 text-stone-700 border-[#DFD2BC] hover:border-[#9A7137] hover:bg-white'
@@ -210,8 +218,8 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
                   {refreshMessage && <span role="status" className="basis-full text-[10px] text-stone-500">{refreshMessage}</span>}
                 </div>
 
-                {/* Scrollable Sculpted Museum Passport List */}
-                <div className="max-h-[240px] lg:max-h-[470px] overflow-y-auto pr-1 space-y-2.5">
+                {/* Sculpted Museum Passport List — No nested scroll trap on mobile */}
+                <div className="lg:max-h-[470px] lg:overflow-y-auto lg:pr-1 space-y-2.5">
                   {filteredVenues.length === 0 ? (
                     <div className="p-6 text-center text-xs text-stone-500 bg-white/80 border border-[#DFD2BC] rounded-2xl">
                       {currentLang === 'tr'
@@ -225,7 +233,12 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
                         <button
                           key={v.id}
                           type="button"
-                          onClick={() => setSelectedVenue(v)}
+                          onClick={() => {
+                            setSelectedVenue(v);
+                            if (window.innerWidth < 1024) {
+                              scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                            }
+                          }}
                           className={`group w-full text-left p-4 rounded-2xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${
                             isActive
                               ? 'bg-gradient-to-br from-[#171411] via-[#1E1914] to-[#13110E] text-[#FAF6EE] border-[#C59B5F] shadow-lg ring-1 ring-[#C59B5F]/30'
@@ -276,21 +289,21 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
                 </div>
               </div>
 
-              {/* Right Stage: Classical Arched Gallery Window for Map + Sculpted Dossier (7 cols) */}
-              <div className="lg:col-span-7 flex flex-col gap-5 lg:sticky lg:top-[92px] lg:h-[calc(92vh-220px)] lg:max-h-[calc(92vh-220px)] lg:min-h-[470px] lg:overflow-hidden">
+              {/* Right Stage on Desktop / FIRST AT TOP on Mobile: Interactive Map + Dossier (7 cols) */}
+              <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col gap-4 lg:gap-5 lg:sticky lg:top-[92px] lg:h-[calc(92vh-220px)] lg:max-h-[calc(92vh-220px)] lg:min-h-[470px] lg:overflow-hidden">
                 {/* Architectural Arch-Framed Interactive Map Viewport */}
-                <div className="relative pt-4">
+                <div className="relative pt-3 sm:pt-4">
                   {/* Floating Brass Compass Crest atop the Arch */}
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#161412] border border-[#C59B5F] text-[#E3C289] text-[10px] font-mono tracking-wider shadow-lg inline-flex items-center gap-2 whitespace-nowrap">
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 sm:px-4 sm:py-1.5 rounded-full bg-[#161412] border border-[#C59B5F] text-[#E3C289] text-[10px] font-mono tracking-wider shadow-lg inline-flex items-center gap-2 whitespace-nowrap">
                     <Sparkles className="w-3 h-3" />
                     <span>
                       {selectedVenue.lat.toFixed(3)}° N · {selectedVenue.lng.toFixed(3)}° E
                     </span>
                   </div>
 
-                  {/* Arched Museum Window Frame (rounded-t-[120px] architectural curve!) */}
-                  <div className="relative p-2 bg-gradient-to-b from-[#C59B5F]/70 via-[#DFD0B5] to-[#C59B5F]/50 rounded-t-[96px] sm:rounded-t-[136px] rounded-b-[28px] shadow-[0_22px_50px_-14px_rgba(24,18,12,0.34)]">
-                    <div className="relative w-full h-56 sm:h-72 rounded-t-[88px] sm:rounded-t-[128px] rounded-b-[22px] overflow-hidden bg-stone-200 border border-white/60">
+                  {/* Arched Museum Window Frame */}
+                  <div className="relative p-1.5 sm:p-2 bg-gradient-to-b from-[#C59B5F]/70 via-[#DFD0B5] to-[#C59B5F]/50 rounded-t-[48px] sm:rounded-t-[136px] rounded-b-[24px] sm:rounded-b-[28px] shadow-[0_22px_50px_-14px_rgba(24,18,12,0.34)]">
+                    <div className="relative w-full h-56 sm:h-72 rounded-t-[42px] sm:rounded-t-[128px] rounded-b-[20px] sm:rounded-b-[22px] overflow-hidden bg-stone-200 border border-white/60">
                       <iframe
                         key={selectedVenue.id}
                         title={selectedVenue.name}
@@ -306,8 +319,8 @@ export const ExhibitionMapModal: React.FC<ExhibitionMapModalProps> = ({
                   </div>
                 </div>
 
-                {/* Curatorial Exhibition Dossier Card */}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white/95 border border-[#E5D7BE] rounded-[26px] p-5 sm:p-6 shadow-xs space-y-4">
+                {/* Curatorial Exhibition Dossier Card — No nested scroll trap on mobile */}
+                <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain bg-white/95 border border-[#E5D7BE] rounded-[22px] sm:rounded-[26px] p-4 sm:p-6 shadow-xs space-y-3.5 sm:space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="inline-flex items-center gap-1.5 text-[11px] text-[#8C5B2A] font-mono bg-[#FAF5EB] border border-[#E5D7BE] px-3 py-1 rounded-full">
                       <Calendar className="w-3.5 h-3.5" />

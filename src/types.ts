@@ -59,6 +59,7 @@ export interface Artwork {
   region?: 'turkish_ottoman' | 'european' | 'asian' | 'american' | 'middle_eastern' | 'world' | 'nevaart';
   sourceMuseum?: 'local' | 'aic' | 'cma' | 'met' | 'vam' | 'nevaart';
   isNevaArtExclusive?: boolean;
+  ownerEmail?: string;
   externalUrl?: string;
   year: number;
   mediumTr: string;

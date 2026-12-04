@@ -73,3 +73,23 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Mobil / Play Store uygulama hissiyatı ve güvenli ekran boşlukları */
+:root {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --safe-top: max(env(safe-area-inset-top, 0px), 32px);
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
+  }
+
+  html,
+  body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    background-color: #111113;
+  }
+}

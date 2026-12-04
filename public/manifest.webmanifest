@@ -1,0 +1,21 @@
+{
+  "name": "NevaArt — Dijital Sanat Müzesi",
+  "short_name": "NevaArt",
+  "description": "Küresel görsel sanatlar, müze başyapıtları ve bağımsız sanatçı eserleri için dijital sanat galerisi.",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#111113",
+  "background_color": "#FAF8F5",
+  "categories": ["art", "education", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

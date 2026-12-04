@@ -90,8 +90,11 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       {/* TOP FLOATING GLASS PILL BAR */}
-      <header className="fixed top-2.5 sm:top-4 inset-x-0 z-40 px-2.5 sm:px-6 pointer-events-none">
-        <div className="pointer-events-auto max-w-6xl mx-auto rounded-full bg-white/75 sm:bg-white/62 backdrop-blur-2xl backdrop-saturate-150 border border-white/75 shadow-[0_12px_38px_-10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.85)] transition-all duration-300">
+      <header
+        style={{ top: 'calc(var(--safe-top, 0px) + 10px)' }}
+        className="fixed inset-x-0 z-40 px-2.5 sm:px-6 pointer-events-none"
+      >
+        <div className="pointer-events-auto max-w-6xl mx-auto rounded-full bg-white/30 sm:bg-white/55 backdrop-blur-2xl backdrop-saturate-150 border border-white/45 sm:border-white/70 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.65)] transition-all duration-300">
           <div className="px-2.5 sm:px-5 h-13 sm:h-[62px] flex items-center justify-between gap-1.5 sm:gap-3">
             {/* Left: Bespoke Museum Crest & Wordmark */}
             <button
@@ -158,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Right: Unified Translucent Controls Capsule + Signature Profile Medallion */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               {/* Şeffaf Cam Kapsül: Arama · Favoriler · Dil · Eser Ekle (+) */}
-              <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white/45 backdrop-blur-md border border-white/70 shadow-2xs">
+              <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white/28 backdrop-blur-md border border-white/45 shadow-2xs">
                 {/* Icon-only Global Search Trigger */}
                 <button
                   type="button"
@@ -258,34 +261,38 @@ export const Header: React.FC<HeaderProps> = ({
       {/* MOBILE FLOATING BOTTOM ICON-ONLY GLASS BAR */}
       <nav
         aria-label={currentLang === 'tr' ? 'Mobil Alt Navigasyon' : 'Mobile Bottom Navigation'}
-        className="lg:hidden fixed bottom-3 inset-x-0 z-50 px-4 pointer-events-none"
+        style={{ bottom: 'calc(var(--safe-bottom, 0px) + 14px)' }}
+        className="lg:hidden fixed inset-x-0 z-50 px-4 pointer-events-none"
       >
-        <div className="pointer-events-auto max-w-[292px] mx-auto rounded-full bg-white/92 backdrop-blur-2xl backdrop-saturate-150 border border-stone-200/90 shadow-[0_14px_38px_-6px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.95)] px-2 py-1.5 flex items-center justify-between gap-1">
-          {navItems.map(({ id, labelTr, labelEn, Icon }) => {
-            const isActive = activePage === id;
-            const label = currentLang === 'tr' ? labelTr : labelEn;
-            return (
-              <button
-                key={id}
-                onClick={() => onNavigate(id)}
-                aria-label={label}
-                title={label}
-                className={`w-12 h-11 rounded-full flex items-center justify-center transition-all duration-250 cursor-pointer active:scale-90 ${
-                  isActive
-                    ? 'bg-[#111113] text-[#E3C289] shadow-md scale-105'
-                    : 'text-stone-700 hover:text-[#111113] hover:bg-white/80'
-                }`}
-              >
-                <Icon className="w-[19px] h-[19px]" />
-              </button>
-            );
-          })}
+        <div className="pointer-events-auto max-w-[308px] mx-auto rounded-full bg-white/22 backdrop-blur-2xl backdrop-saturate-150 border border-white/40 shadow-[0_14px_38px_-6px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.55)] px-2 py-1.5 flex items-center justify-between gap-2">
+          {/* Harita dışındaki ana navigasyon butonları: belirgin şeffaf cam kutu içinde */}
+          <div className="flex items-center gap-1 rounded-full bg-white/30 backdrop-blur-xl border border-white/55 shadow-[inset_0_1px_1px_rgba(255,255,255,0.75),0_4px_14px_rgba(0,0,0,0.14)] px-1.5 py-1">
+            {navItems.map(({ id, labelTr, labelEn, Icon }) => {
+              const isActive = activePage === id;
+              const label = currentLang === 'tr' ? labelTr : labelEn;
+              return (
+                <button
+                  key={id}
+                  onClick={() => onNavigate(id)}
+                  aria-label={label}
+                  title={label}
+                  className={`w-12 h-10 rounded-full flex items-center justify-center transition-all duration-250 cursor-pointer active:scale-90 ${
+                    isActive
+                      ? 'bg-[#111113]/90 text-[#E3C289] shadow-md scale-105'
+                      : 'text-stone-900 hover:bg-white/45'
+                  }`}
+                >
+                  <Icon className="w-[19px] h-[19px]" />
+                </button>
+              );
+            })}
+          </div>
 
           <button
             onClick={onOpenMap}
             aria-label={currentLang === 'tr' ? 'Müze Haritası' : 'Museum Map'}
             title={currentLang === 'tr' ? 'Müze Haritası' : 'Museum Map'}
-            className="w-12 h-11 rounded-full flex items-center justify-center text-stone-700 hover:text-[#111113] hover:bg-white/80 transition-all duration-250 cursor-pointer active:scale-90"
+            className="w-12 h-11 rounded-full bg-white/25 hover:bg-white/45 border border-white/45 flex items-center justify-center text-stone-900 transition-all duration-250 cursor-pointer active:scale-90 shadow-xs"
           >
             <MapPin className="w-[19px] h-[19px] text-[#9A7137]" />
           </button>

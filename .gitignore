@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Android Play Store signing & local SDK
+android/keystore.properties
+android/local.properties
+*.jks
+*.keystore

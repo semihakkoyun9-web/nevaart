@@ -250,6 +250,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       region: 'nevaart',
       sourceMuseum: 'nevaart',
       isNevaArtExclusive: true,
+      ownerEmail: currentUser.email || undefined,
       year: year || 2026,
       mediumTr: medium.trim(),
       mediumEn: medium.trim(),

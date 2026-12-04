@@ -4,6 +4,8 @@ import { translations } from '../data/i18n';
 import { extractColorsFromImage } from '../utils/colorExtractor';
 import { getArtworkOrigin, isNevaArtExclusiveArtwork } from '../utils/artworkOrigin';
 import { useLocalizedArtwork } from '../utils/artworkLocalization';
+import { useIsMobileApp } from '../utils/mobileMode';
+import { sanitizePlainText, isValidEmailAddress, checkActionRateLimit } from '../utils/mobileSecurity';
 import { WhatsAppModal } from './WhatsAppModal';
 import {
   X,
@@ -77,7 +79,14 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
   const [senderEmail, setSenderEmail] = useState(currentUser.email || '');
   const [inquiryMessage, setInquiryMessage] = useState('');
   const [emailDeliveryNote, setEmailDeliveryNote] = useState<string | null>(null);
+  const isMobileApp = useIsMobileApp();
+  const isExclusiveArtwork = isNevaArtExclusiveArtwork(artwork);
+  const ownerEmail = (artwork.ownerEmail || '').trim();
   const RECIPIENT_EMAIL = 'semihakkoyun9@gmail.com';
+  const activeRecipientEmail = isMobileApp
+    ? ownerEmail
+    : (isExclusiveArtwork && isValidEmailAddress(ownerEmail) ? ownerEmail : RECIPIENT_EMAIL);
+  const canOpenInquiry = !isMobileApp || (isExclusiveArtwork && isValidEmailAddress(ownerEmail));
 
   // Audio Guide State
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -238,23 +247,55 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
 
   const handleOrderPrint = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidEmailAddress(activeRecipientEmail)) {
+      setEmailDeliveryNote(
+        currentLang === 'tr'
+          ? 'Bu eser için geçerli bir eser sahibi e-posta adresi bulunamadı.'
+          : 'No valid artist email address is available for this artwork.'
+      );
+      return;
+    }
+
+    const cleanName = sanitizePlainText(senderName, 80);
+    const cleanEmail = sanitizePlainText(senderEmail, 160);
+    const cleanMessage = sanitizePlainText(inquiryMessage, 1500);
+
+    if (!cleanName || !isValidEmailAddress(cleanEmail) || !cleanMessage) {
+      alert(
+        currentLang === 'tr'
+          ? 'Lütfen geçerli bir ad, e-posta adresi ve mesaj giriniz.'
+          : 'Please enter a valid name, email address, and message.'
+      );
+      return;
+    }
+
+    const waitSec = checkActionRateLimit('artwork_inquiry', 15000);
+    if (waitSec > 0) {
+      alert(
+        currentLang === 'tr'
+          ? `Çok hızlı gönderim yapıldı. Lütfen ${waitSec} saniye bekleyin.`
+          : `Please wait ${waitSec} seconds before sending another message.`
+      );
+      return;
+    }
+
     setIsSendingEmail(true);
     setEmailDeliveryNote(null);
 
     const refCode = `INQ-2026-${artwork.accessionNumber.replace('ACC.', '')}`;
     const subject = `NevaArt Eser Talebi [${refCode}] — ${artwork.title} (${artwork.artist})`;
 
-    // Talebi yerel küratör arşivine de kaydet (Hiçbir mesaj kaybolmaz)
     const newInquiry = {
       id: Date.now(),
       refCode,
       artworkId: artwork.id,
       artworkTitle: artwork.title,
       artist: artwork.artist,
-      senderName,
-      senderEmail,
+      recipientEmail: activeRecipientEmail,
+      senderName: cleanName,
+      senderEmail: cleanEmail,
       inquiryType,
-      message: inquiryMessage,
+      message: cleanMessage,
       submittedAt: new Date().toLocaleDateString('tr-TR') + ' ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
     };
     try {
@@ -264,7 +305,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
     } catch { }
 
     try {
-      const res = await fetch(`https://formsubmit.co/ajax/${RECIPIENT_EMAIL}`, {
+      const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(activeRecipientEmail)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -272,35 +313,43 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
         },
         body: JSON.stringify({
           _subject: subject,
-          _replyto: senderEmail,
+          _replyto: cleanEmail,
           _captcha: 'false',
           Referans: refCode,
           Eser: `${artwork.title} (${artwork.artist}, ${artwork.year})`,
           Envanter_No: artwork.accessionNumber,
           Talep_Konusu: inquiryType,
-          Gonderen_Ad: senderName,
-          Gonderen_Eposta: senderEmail,
-          Mesaj: inquiryMessage,
+          Gonderen_Ad: cleanName,
+          Gonderen_Eposta: cleanEmail,
+          Mesaj: cleanMessage,
         }),
       });
       if (res.ok) {
         setEmailDeliveryNote(
           currentLang === 'tr'
-            ? `E-posta doğrudan ${RECIPIENT_EMAIL} adresine iletildi.`
-            : `Email dispatched directly to ${RECIPIENT_EMAIL}.`
+            ? `E-posta doğrudan eser sahibinin (${activeRecipientEmail}) adresine iletildi.`
+            : `Email dispatched directly to ${activeRecipientEmail}.`
         );
       } else {
         setEmailDeliveryNote(
           currentLang === 'tr'
-            ? `Talebiniz kaydedildi. Tek tıkla Gmail üzerinden iletmek için aşağıdaki butonu kullanabilirsiniz.`
-            : `Your inquiry was recorded. Click below to send directly via Gmail.`
+            ? isMobileApp
+              ? `Talebiniz kaydedildi. Aşağıdaki varsayılan e-posta uygulaması butonuyla da doğrudan gönderebilirsiniz.`
+              : `Talebiniz kaydedildi. Tek tıkla Gmail üzerinden iletmek için aşağıdaki butonu kullanabilirsiniz.`
+            : isMobileApp
+              ? `Your inquiry was recorded. You can also send it directly via your default mail app below.`
+              : `Your inquiry was recorded. Click below to send directly via Gmail.`
         );
       }
     } catch {
       setEmailDeliveryNote(
         currentLang === 'tr'
-          ? `Talebiniz kaydedildi. Tek tıkla Gmail üzerinden iletmek için aşağıdaki butonu kullanabilirsiniz.`
-          : `Your inquiry was recorded. Click below to send directly via Gmail.`
+          ? isMobileApp
+            ? `Talebiniz kaydedildi. Aşağıdaki varsayılan e-posta uygulaması butonuyla da doğrudan gönderebilirsiniz.`
+            : `Talebiniz kaydedildi. Tek tıkla Gmail üzerinden iletmek için aşağıdaki butonu kullanabilirsiniz.`
+          : isMobileApp
+            ? `Your inquiry was recorded. You can also send it directly via your default mail app below.`
+            : `Your inquiry was recorded. Click below to send directly via Gmail.`
       );
     } finally {
       setIsSendingEmail(false);
@@ -340,7 +389,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {onAskRimAI && (
+            {!isMobileApp && onAskRimAI && (
               <button
                 type="button"
                 onClick={onAskRimAI}
@@ -376,14 +425,16 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                 <span className="sm:hidden">{currentLang === 'tr' ? 'Müze' : 'Museum'}</span>
               </a>
             )}
-            <button
-              type="button"
-              onClick={() => setWhatsappModalOpen(true)}
-              className="p-2 text-emerald-600 hover:bg-emerald-50 rounded transition-colors cursor-pointer"
-              title={currentLang === 'tr' ? 'WhatsApp Mesaj Paneli' : 'WhatsApp Message Panel'}
-            >
-              <MessageCircle className="w-4 h-4" />
-            </button>
+            {!isMobileApp && (
+              <button
+                type="button"
+                onClick={() => setWhatsappModalOpen(true)}
+                className="p-2 text-emerald-600 hover:bg-emerald-50 rounded transition-colors cursor-pointer"
+                title={currentLang === 'tr' ? 'WhatsApp Mesaj Paneli' : 'WhatsApp Message Panel'}
+              >
+                <MessageCircle className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={handleDownloadPdf}
               disabled={pdfGenerating}
@@ -706,121 +757,135 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                     </div>
 
                     <div className="pt-3 border-t border-[#C59B5F]/25 flex flex-wrap items-center justify-center gap-3 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setOrderModalOpen(true)}
-                        className="px-4 py-2 bg-[#C59B5F] hover:bg-[#D4AE74] text-[#111113] font-semibold rounded-full transition-colors cursor-pointer"
-                      >
-                        {currentLang === 'tr' ? 'Sanatçı / Eser Talebi Gönder' : 'Inquire About Artwork'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setWhatsappModalOpen(true)}
-                        className="px-4 py-2 bg-[#231D16] hover:bg-[#2F261D] border border-[#C59B5F]/40 text-emerald-400 font-semibold rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>{currentLang === 'tr' ? 'WhatsApp ile İletişim' : 'WhatsApp Inquiry'}</span>
-                      </button>
+                      {canOpenInquiry ? (
+                        <button
+                          type="button"
+                          onClick={() => setOrderModalOpen(true)}
+                          className="px-4 py-2 bg-[#C59B5F] hover:bg-[#D4AE74] text-[#111113] font-semibold rounded-full transition-colors cursor-pointer"
+                        >
+                          {currentLang === 'tr' ? 'Eser Sahibine E-Posta Gönder' : 'Email Artwork Owner'}
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-stone-400">
+                          {currentLang === 'tr'
+                            ? 'Bu eser için sanatçı iletişim e-postası eklenmemiştir.'
+                            : 'No artist contact email is attached to this artwork.'}
+                        </span>
+                      )}
+                      {!isMobileApp && (
+                        <button
+                          type="button"
+                          onClick={() => setWhatsappModalOpen(true)}
+                          className="px-4 py-2 bg-[#231D16] hover:bg-[#2F261D] border border-[#C59B5F]/40 text-emerald-400 font-semibold rounded-full inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>{currentLang === 'tr' ? 'WhatsApp ile İletişim' : 'WhatsApp Inquiry'}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
-                <div className="mt-6 p-4 bg-white border border-[#E8E2D9] rounded-xl shadow-xs">
-                  <div className="flex items-center justify-between mb-2 flex-wrap gap-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <ExternalLink className="w-4 h-4 text-amber-800" />
-                      <span className="text-xs uppercase font-mono font-bold text-stone-900">
-                        {currentLang === 'tr' ? 'Resmi Müze Arşivi & Daha Fazla Bilgi' : 'Official Museum Archive & Research'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {artwork.sourceMuseum && artwork.sourceMuseum !== 'local' && (
-                        <span className="text-[10px] font-mono text-stone-900 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 inline-flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>
-                            {currentLang === 'tr'
-                              ? `Canlı API · ${artwork.sourceMuseum.toUpperCase()}`
-                              : `Live API · ${artwork.sourceMuseum.toUpperCase()}`}
-                          </span>
+                  <div className="mt-6 p-4 bg-white border border-[#E8E2D9] rounded-xl shadow-xs">
+                    <div className="flex items-center justify-between mb-2 flex-wrap gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <ExternalLink className="w-4 h-4 text-amber-800" />
+                        <span className="text-xs uppercase font-mono font-bold text-stone-900">
+                          {currentLang === 'tr' ? 'Resmi Müze Arşivi & Daha Fazla Bilgi' : 'Official Museum Archive & Research'}
                         </span>
-                      )}
-                      <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        CC0 Open Access
-                      </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {artwork.sourceMuseum && artwork.sourceMuseum !== 'local' && (
+                          <span className="text-[10px] font-mono text-stone-900 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            <span>
+                              {currentLang === 'tr'
+                                ? `Canlı API · ${artwork.sourceMuseum.toUpperCase()}`
+                                : `Live API · ${artwork.sourceMuseum.toUpperCase()}`}
+                            </span>
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          CC0 Open Access
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  <p className="text-xs text-stone-600 mb-3 leading-relaxed">
-                    {currentLang === 'tr'
-                      ? `Bu eser resmi müze açık erişim koleksiyonuna aittir. Sergi geçmişini, yüksek çözünürlüklü envanter kaydını ve sanat tarihi kaynaklarını aşağıdan inceleyebilirsiniz.`
-                      : `This masterpiece belongs to an official public-domain museum archive. Explore its provenance, high-resolution record, and art history references below.`}
-                  </p>
+                    <p className="text-xs text-stone-600 mb-3 leading-relaxed">
+                      {currentLang === 'tr'
+                        ? `Bu eser resmi müze açık erişim koleksiyonuna aittir. Sergi geçmişini, yüksek çözünürlüklü envanter kaydını ve sanat tarihi kaynaklarını aşağıdan inceleyebilirsiniz.`
+                        : `This masterpiece belongs to an official public-domain museum archive. Explore its provenance, high-resolution record, and art history references below.`}
+                    </p>
 
-                  <div className="pt-3 border-t border-stone-100 space-y-3">
-                    <a
-                      href={
-                        artwork.externalUrl ||
-                        (artwork.exhibitionLocation.city === 'Cleveland'
-                          ? `https://www.clevelandart.org/art/${encodeURIComponent(artwork.accessionNumber)}`
-                          : artwork.exhibitionLocation.city === 'Chicago'
-                            ? `https://www.artic.edu/collection?q=${encodeURIComponent(artwork.title)}`
-                            : `https://www.metmuseum.org/art/collection/search?q=${encodeURIComponent(artwork.accessionNumber)}`)
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      className="w-full py-2.5 px-4 bg-black hover:bg-stone-800 text-white text-xs font-semibold rounded-full flex items-center justify-center gap-2 transition-all shadow-xs"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>
-                        {artwork.sourceMuseum === 'aic'
-                          ? (currentLang === 'tr' ? 'Art Institute of Chicago Sayfasında İncele' : 'View on Art Institute of Chicago')
-                          : artwork.sourceMuseum === 'cma'
-                            ? (currentLang === 'tr' ? 'Cleveland Museum of Art Sayfasında İncele' : 'View on Cleveland Museum of Art')
-                            : artwork.sourceMuseum === 'vam'
-                              ? (currentLang === 'tr' ? 'Victoria & Albert Museum Sayfasında İncele' : 'View on Victoria & Albert Museum')
-                              : artwork.sourceMuseum === 'met'
-                                ? (currentLang === 'tr' ? 'The Met Resmi Sayfasında İncele' : 'View on The Met Official Page')
-                                : (currentLang === 'tr' ? 'Resmi Müze Sayfasında İncele' : 'View Official Museum Record')}
-                      </span>
-                    </a>
-
-                    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-stone-600 font-medium">
+                    <div className="pt-3 border-t border-stone-100 space-y-3">
                       <a
-                        href={`https://${currentLang === 'tr' ? 'tr' : 'en'}.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(`${artwork.artist} ${artwork.title}`)}`}
+                        href={
+                          artwork.externalUrl ||
+                          (artwork.exhibitionLocation.city === 'Cleveland'
+                            ? `https://www.clevelandart.org/art/${encodeURIComponent(artwork.accessionNumber)}`
+                            : artwork.exhibitionLocation.city === 'Chicago'
+                              ? `https://www.artic.edu/collection?q=${encodeURIComponent(artwork.title)}`
+                              : `https://www.metmuseum.org/art/collection/search?q=${encodeURIComponent(artwork.accessionNumber)}`)
+                        }
                         target="_blank"
                         rel="noreferrer"
-                        className="hover:text-black hover:underline transition-colors"
+                        className="w-full py-2.5 px-4 bg-black hover:bg-stone-800 text-white text-xs font-semibold rounded-full flex items-center justify-center gap-2 transition-all shadow-xs"
                       >
-                        {currentLang === 'tr' ? 'Wikipedia ↗' : 'Wikipedia ↗'}
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>
+                          {artwork.sourceMuseum === 'aic'
+                            ? (currentLang === 'tr' ? 'Art Institute of Chicago Sayfasında İncele' : 'View on Art Institute of Chicago')
+                            : artwork.sourceMuseum === 'cma'
+                              ? (currentLang === 'tr' ? 'Cleveland Museum of Art Sayfasında İncele' : 'View on Cleveland Museum of Art')
+                              : artwork.sourceMuseum === 'vam'
+                                ? (currentLang === 'tr' ? 'Victoria & Albert Museum Sayfasında İncele' : 'View on Victoria & Albert Museum')
+                                : artwork.sourceMuseum === 'met'
+                                  ? (currentLang === 'tr' ? 'The Met Resmi Sayfasında İncele' : 'View on The Met Official Page')
+                                  : (currentLang === 'tr' ? 'Resmi Müze Sayfasında İncele' : 'View Official Museum Record')}
+                        </span>
                       </a>
-                      <span className="text-stone-300">·</span>
-                      <a
-                        href={`https://artsandculture.google.com/search?q=${encodeURIComponent(`${artwork.artist} ${artwork.title}`)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:text-black hover:underline transition-colors"
-                      >
-                        Google Arts &amp; Culture ↗
-                      </a>
-                      <span className="text-stone-300">·</span>
-                      <button
-                        type="button"
-                        onClick={() => setOrderModalOpen(true)}
-                        className="hover:text-black hover:underline transition-colors cursor-pointer"
-                      >
-                        {currentLang === 'tr' ? 'Künyeyi E-Posta Gönder' : 'Email Provenance'}
-                      </button>
-                      <span className="text-stone-300">·</span>
-                      <button
-                        type="button"
-                        onClick={() => setWhatsappModalOpen(true)}
-                        className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline transition-colors cursor-pointer"
-                      >
-                        <MessageCircle className="w-3 h-3" />
-                        <span>{currentLang === 'tr' ? 'WhatsApp ile Mesaj Gönder' : 'Message via WhatsApp'}</span>
-                      </button>
+
+                      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-stone-600 font-medium">
+                        <a
+                          href={`https://${currentLang === 'tr' ? 'tr' : 'en'}.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(`${artwork.artist} ${artwork.title}`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:text-black hover:underline transition-colors"
+                        >
+                          {currentLang === 'tr' ? 'Wikipedia ↗' : 'Wikipedia ↗'}
+                        </a>
+                        <span className="text-stone-300">·</span>
+                        <a
+                          href={`https://artsandculture.google.com/search?q=${encodeURIComponent(`${artwork.artist} ${artwork.title}`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:text-black hover:underline transition-colors"
+                        >
+                          Google Arts &amp; Culture ↗
+                        </a>
+                        {!isMobileApp && (
+                          <>
+                            <span className="text-stone-300">·</span>
+                            <button
+                              type="button"
+                              onClick={() => setOrderModalOpen(true)}
+                              className="hover:text-black hover:underline transition-colors cursor-pointer"
+                            >
+                              {currentLang === 'tr' ? 'Künyeyi E-Posta Gönder' : 'Email Provenance'}
+                            </button>
+                            <span className="text-stone-300">·</span>
+                            <button
+                              type="button"
+                              onClick={() => setWhatsappModalOpen(true)}
+                              className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline transition-colors cursor-pointer"
+                            >
+                              <MessageCircle className="w-3 h-3" />
+                              <span>{currentLang === 'tr' ? 'WhatsApp ile Mesaj Gönder' : 'Message via WhatsApp'}</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
                 )}
               </div>
             </div>
@@ -978,23 +1043,25 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
                 <p className="text-xs text-stone-600 max-w-sm mx-auto leading-relaxed">
                   {emailDeliveryNote ||
                     (currentLang === 'tr'
-                      ? `"${artwork.title}" eseriyle ilgili mesajınız ${RECIPIENT_EMAIL} adresine iletildi.`
-                      : `Your inquiry regarding "${artwork.title}" was sent to ${RECIPIENT_EMAIL}.`)}
+                      ? `"${artwork.title}" eseriyle ilgili mesajınız ${activeRecipientEmail} adresine iletildi.`
+                      : `Your inquiry regarding "${artwork.title}" was sent to ${activeRecipientEmail}.`)}
                 </p>
                 <div className="p-3 bg-white border border-stone-200 rounded-lg font-mono text-xs text-stone-500">
-                  Alıcı: <strong className="text-stone-800">{RECIPIENT_EMAIL}</strong> · Ref: INQ-2026-{artwork.accessionNumber.replace('ACC.', '')}
+                  Alıcı: <strong className="text-stone-800">{activeRecipientEmail}</strong> · Ref: INQ-2026-{artwork.accessionNumber.replace('ACC.', '')}
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  {!isMobileApp && (
+                    <a
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(activeRecipientEmail)}&su=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-full transition-colors flex items-center gap-1.5 shadow-xs"
+                    >
+                      <span>{currentLang === 'tr' ? 'Gmail ile Doğrudan Gönder' : 'Send via Gmail'}</span>
+                    </a>
+                  )}
                   <a
-                    href={`https://mail.google.com/mail/?view=cm&fs=1&to=${RECIPIENT_EMAIL}&su=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-full transition-colors flex items-center gap-1.5 shadow-xs"
-                  >
-                    <span>{currentLang === 'tr' ? 'Gmail ile Doğrudan Gönder' : 'Send via Gmail'}</span>
-                  </a>
-                  <a
-                    href={`mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
+                    href={`mailto:${encodeURIComponent(activeRecipientEmail)}?subject=${encodeURIComponent(`NevaArt Eser Talebi — ${artwork.title}`)}&body=${encodeURIComponent(`Gönderen: ${senderName} (${senderEmail})\nEser: ${artwork.title} - ${artwork.artist}\nKonu: ${inquiryType}\n\n${inquiryMessage}`)}`}
                     className="px-4 py-2 bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 text-xs font-semibold rounded-full transition-colors"
                   >
                     {currentLang === 'tr' ? 'Varsayılan E-Posta' : 'Default Mail App'}
@@ -1103,8 +1170,8 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
 
                 <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-lg text-[11px] text-amber-900 leading-relaxed">
                   {currentLang === 'tr'
-                    ? `Bu formdan gönderilen tüm e-postalar doğrudan ${RECIPIENT_EMAIL} adresine iletilir.`
-                    : `All emails submitted through this form are sent directly to ${RECIPIENT_EMAIL}.`}
+                    ? `Bu formdan gönderilen e-posta doğrudan eser sahibinin (${activeRecipientEmail}) adresine iletilir.`
+                    : `Emails submitted through this form are sent directly to the artwork owner (${activeRecipientEmail}).`}
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
@@ -1134,7 +1201,7 @@ export const ArtworkDetailModal: React.FC<ArtworkDetailModalProps> = ({
         </div>
       )}
 
-      {whatsappModalOpen && (
+      {!isMobileApp && whatsappModalOpen && (
         <WhatsAppModal
           artwork={artwork}
           currentUser={currentUser}
